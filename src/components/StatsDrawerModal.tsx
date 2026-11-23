@@ -178,11 +178,11 @@ export function StatsDrawerModal({
             </div>
           </div>
 
-          {/* All 10 Individual Topics Breakdown */}
+          {/* All 11 Individual Topics Breakdown */}
           <div className="rounded-xl bg-[#070b14] border border-slate-800 overflow-hidden">
             <div className="px-4 py-3 border-b border-slate-800 flex items-center justify-between gap-2 bg-slate-900/60">
               <h3 className="text-xs sm:text-sm font-extrabold uppercase tracking-wider text-white">
-                Individual OST Topic Breakdown (10 Playbook Topics)
+                Individual OST Topic Breakdown (11 Playbook Topics)
               </h3>
               <span className="text-[11px] text-slate-400">
                 {lifetimeTotal} lifetime Qs • {sessionTotal} session Qs

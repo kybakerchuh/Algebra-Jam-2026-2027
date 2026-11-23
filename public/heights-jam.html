@@ -261,6 +261,9 @@
 
       <!-- CENTER CLOCK, QUARTER & MID-GAME TOPIC SWITCHER -->
       <div class="flex flex-col items-center justify-center px-2 sm:px-3.5 py-0.5 rounded-xl bg-black/75 border border-orange-500/40 shrink-0">
+        <div id="hudLadderTag" class="hidden text-[9px] sm:text-[10px] font-arcade uppercase tracking-wider text-amber-300 leading-tight mb-0.5">
+          LADDER 1/10 • HARD
+        </div>
         <div class="flex items-center gap-1.5 sm:gap-2">
           <span id="hudQuarter" class="font-arcade text-[11px] sm:text-sm text-orange-400 tracking-wider">Q1</span>
           <span class="text-slate-600">•</span>
@@ -326,104 +329,226 @@
           <p class="text-[11px] sm:text-sm text-slate-300 font-medium mt-1 px-2">
             Real-Life NBA Ratings • Aerial Dunk Packages • 300 Algebra 1 OST Playbook Questions
           </p>
-        </div>
-
-        <!-- TOP ROW: YOUR SQUAD (P1) & OPPONENT (CPU) CARDS -->
-        <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
-          <!-- YOUR SQUAD (P1) -->
-          <div class="rounded-2xl bg-[#0b101d] border-2 border-amber-400/75 p-4 sm:p-5 shadow-[0_0_35px_rgba(250,204,21,0.08)]">
-            <div class="flex items-center justify-between mb-3">
-              <span class="font-arcade text-xs sm:text-sm text-amber-400 tracking-wider uppercase">YOUR SQUAD (P1)</span>
-              <button id="openPlayerSelectBtn" class="px-3.5 py-1.5 rounded-lg bg-[#1d1b18] hover:bg-amber-500/20 border border-amber-400/70 font-arcade text-xs text-amber-300 tracking-wider uppercase cursor-pointer transition">
-                CHANGE TEAM
-              </button>
-            </div>
-
-            <div class="flex items-center gap-3.5 mb-4">
-              <div id="hubPlayerBadge" class="w-14 h-14 rounded-2xl flex items-center justify-center font-arcade text-xl text-white border-2 border-white/80 shrink-0 shadow-lg" style="background:#552583;">
-                LAL
-              </div>
-              <div class="min-w-0">
-                <div id="hubPlayerTeamName" class="font-arcade text-xl sm:text-2xl text-white uppercase truncate">
-                  LOS ANGELES LAKERS
-                </div>
-                <div id="hubPlayerDuoNames" class="text-xs sm:text-sm text-slate-300 truncate mt-0.5">
-                  Luka Doncic (#77) • Austin Reaves (#15)
-                </div>
-              </div>
-            </div>
-
-            <div id="hubPlayerRoster" class="grid grid-cols-2 gap-3 bg-[#080c16] border border-slate-800/90 rounded-xl p-2.5"></div>
-          </div>
-
-          <!-- OPPONENT (CPU) -->
-          <div class="rounded-2xl bg-[#0b101d] border-2 border-rose-500/75 p-4 sm:p-5 shadow-[0_0_35px_rgba(244,63,94,0.08)]">
-            <div class="flex items-center justify-between mb-3">
-              <span class="font-arcade text-xs sm:text-sm text-rose-400 tracking-wider uppercase">OPPONENT (CPU)</span>
-              <button id="openCpuSelectBtn" class="px-3.5 py-1.5 rounded-lg bg-[#23141d] hover:bg-rose-500/20 border border-rose-400/70 font-arcade text-xs text-rose-300 tracking-wider uppercase cursor-pointer transition">
-                CHANGE TEAM
-              </button>
-            </div>
-
-            <div class="flex items-center gap-3.5 mb-4">
-              <div id="hubCpuBadge" class="w-14 h-14 rounded-2xl flex items-center justify-center font-arcade text-xl text-white border-2 border-white/80 shrink-0 shadow-lg" style="background:#007A33;">
-                BOS
-              </div>
-              <div class="min-w-0">
-                <div id="hubCpuTeamName" class="font-arcade text-xl sm:text-2xl text-white uppercase truncate">
-                  BOSTON CELTICS
-                </div>
-                <div id="hubCpuDuoNames" class="text-xs sm:text-sm text-slate-300 truncate mt-0.5">
-                  Jayson Tatum (#0) • Paul George (#13)
-                </div>
-              </div>
-            </div>
-
-            <div id="hubCpuRoster" class="grid grid-cols-2 gap-3 bg-[#080c16] border border-slate-800/90 rounded-xl p-2.5"></div>
+          <!-- GAME MODE SWITCHER: QUICK PLAY VS 10-TEAM LADDER CHALLENGE -->
+          <div class="mt-2.5 inline-flex items-center p-1 rounded-2xl bg-[#0b101d] border border-slate-700/80 gap-1 shadow-lg">
+            <button id="modeQuickBtn" type="button" class="px-4 sm:px-6 py-2 rounded-xl font-arcade text-xs sm:text-sm tracking-wider uppercase cursor-pointer transition">
+              QUICK PLAY
+            </button>
+            <button id="modeLadderBtn" type="button" class="px-4 sm:px-6 py-2 rounded-xl font-arcade text-xs sm:text-sm tracking-wider uppercase cursor-pointer transition">
+              10-TEAM LADDER CHALLENGE
+            </button>
           </div>
         </div>
 
-        <!-- MIDDLE ROW: CPU AI DIFFICULTY & OST PLAYBOOK TOPIC SELECTOR -->
-        <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
-          <!-- CPU AI DIFFICULTY -->
-          <div class="rounded-2xl bg-[#0b101d] border border-slate-800 p-4 flex flex-col justify-between">
-            <div class="font-arcade text-xs text-sky-400 tracking-wider uppercase mb-3">
-              CPU AI DIFFICULTY
+        <!-- QUICK PLAY PANEL -->
+        <div id="quickPlayPanel" class="flex flex-col gap-3.5 sm:gap-4">
+          <!-- TOP ROW: YOUR SQUAD (P1) & OPPONENT (CPU) CARDS -->
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-5">
+            <!-- YOUR SQUAD (P1) -->
+            <div class="rounded-2xl bg-[#0b101d] border-2 border-amber-400/75 p-4 sm:p-5 shadow-[0_0_35px_rgba(250,204,21,0.08)]">
+              <div class="flex items-center justify-between mb-3">
+                <span class="font-arcade text-xs sm:text-sm text-amber-400 tracking-wider uppercase">YOUR SQUAD (P1)</span>
+                <button id="openPlayerSelectBtn" class="px-3.5 py-1.5 rounded-lg bg-[#1d1b18] hover:bg-amber-500/20 border border-amber-400/70 font-arcade text-xs text-amber-300 tracking-wider uppercase cursor-pointer transition">
+                  CHANGE TEAM
+                </button>
+              </div>
+
+              <div class="flex items-center gap-3.5 mb-4">
+                <div id="hubPlayerBadge" class="w-14 h-14 rounded-2xl flex items-center justify-center font-arcade text-xl text-white border-2 border-white/80 shrink-0 shadow-lg" style="background:#552583;">
+                  LAL
+                </div>
+                <div class="min-w-0">
+                  <div id="hubPlayerTeamName" class="font-arcade text-xl sm:text-2xl text-white uppercase truncate">
+                    LOS ANGELES LAKERS
+                  </div>
+                  <div id="hubPlayerDuoNames" class="text-xs sm:text-sm text-slate-300 truncate mt-0.5">
+                    Luka Doncic (#77) • Austin Reaves (#15)
+                  </div>
+                </div>
+              </div>
+
+              <div id="hubPlayerRoster" class="grid grid-cols-2 gap-3 bg-[#080c16] border border-slate-800/90 rounded-xl p-2.5"></div>
             </div>
-            <div class="grid grid-cols-3 gap-2.5">
-              <button data-cpu="rookie" class="cpu-diff-btn py-3 px-2 rounded-xl font-arcade text-xs sm:text-sm tracking-wider uppercase border transition cursor-pointer">
-                ROOKIE
-              </button>
-              <button data-cpu="allstar" class="cpu-diff-btn py-3 px-2 rounded-xl font-arcade text-xs sm:text-sm tracking-wider uppercase border transition cursor-pointer">
-                ALL-STAR
-              </button>
-              <button data-cpu="legend" class="cpu-diff-btn py-3 px-2 rounded-xl font-arcade text-xs sm:text-sm tracking-wider uppercase border transition cursor-pointer">
-                LEGEND
-              </button>
+
+            <!-- OPPONENT (CPU) -->
+            <div class="rounded-2xl bg-[#0b101d] border-2 border-rose-500/75 p-4 sm:p-5 shadow-[0_0_35px_rgba(244,63,94,0.08)]">
+              <div class="flex items-center justify-between mb-3">
+                <span class="font-arcade text-xs sm:text-sm text-rose-400 tracking-wider uppercase">OPPONENT (CPU)</span>
+                <button id="openCpuSelectBtn" class="px-3.5 py-1.5 rounded-lg bg-[#23141d] hover:bg-rose-500/20 border border-rose-400/70 font-arcade text-xs text-rose-300 tracking-wider uppercase cursor-pointer transition">
+                  CHANGE TEAM
+                </button>
+              </div>
+
+              <div class="flex items-center gap-3.5 mb-4">
+                <div id="hubCpuBadge" class="w-14 h-14 rounded-2xl flex items-center justify-center font-arcade text-xl text-white border-2 border-white/80 shrink-0 shadow-lg" style="background:#007A33;">
+                  BOS
+                </div>
+                <div class="min-w-0">
+                  <div id="hubCpuTeamName" class="font-arcade text-xl sm:text-2xl text-white uppercase truncate">
+                    BOSTON CELTICS
+                  </div>
+                  <div id="hubCpuDuoNames" class="text-xs sm:text-sm text-slate-300 truncate mt-0.5">
+                    Jayson Tatum (#0) • Paul George (#13)
+                  </div>
+                </div>
+              </div>
+
+              <div id="hubCpuRoster" class="grid grid-cols-2 gap-3 bg-[#080c16] border border-slate-800/90 rounded-xl p-2.5"></div>
             </div>
           </div>
 
-          <!-- OST PLAYBOOK TOPIC SELECTOR -->
-          <div class="rounded-2xl bg-[#0b101d] border-2 border-emerald-500/60 p-4 flex flex-col justify-between">
-            <div class="flex items-center justify-between gap-2 mb-2">
-              <span class="font-arcade text-xs text-emerald-400 tracking-wider uppercase">OST PLAYBOOK TOPIC (300 Qs)</span>
-              <button id="openTopicSelectBtn" class="px-3.5 py-1 rounded-lg bg-[#0b2922] hover:bg-emerald-500/25 border border-emerald-400/70 font-arcade text-xs text-emerald-300 tracking-wider uppercase cursor-pointer transition">
-                SELECT TOPIC
-              </button>
+          <!-- MIDDLE ROW: CPU AI DIFFICULTY & OST PLAYBOOK TOPIC SELECTOR -->
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-5">
+            <!-- CPU AI DIFFICULTY -->
+            <div class="rounded-2xl bg-[#0b101d] border border-slate-800 p-4 flex flex-col justify-between">
+              <div class="font-arcade text-xs text-sky-400 tracking-wider uppercase mb-3">
+                CPU AI DIFFICULTY
+              </div>
+              <div class="grid grid-cols-3 gap-2.5">
+                <button data-cpu="rookie" class="cpu-diff-btn py-3 px-2 rounded-xl font-arcade text-xs sm:text-sm tracking-wider uppercase border transition cursor-pointer">
+                  ROOKIE
+                </button>
+                <button data-cpu="allstar" class="cpu-diff-btn py-3 px-2 rounded-xl font-arcade text-xs sm:text-sm tracking-wider uppercase border transition cursor-pointer">
+                  ALL-STAR
+                </button>
+                <button data-cpu="legend" class="cpu-diff-btn py-3 px-2 rounded-xl font-arcade text-xs sm:text-sm tracking-wider uppercase border transition cursor-pointer">
+                  LEGEND
+                </button>
+              </div>
             </div>
-            <div class="rounded-xl bg-[#080c16] border border-slate-800/90 px-3.5 py-2.5 flex items-center justify-between gap-3">
-              <div class="min-w-0">
-                <div id="hubTopicTitle" class="font-arcade text-sm sm:text-base text-white uppercase truncate">
-                  ALL OST TOPICS (MIXED)
+
+            <!-- OST PLAYBOOK TOPIC SELECTOR -->
+            <div class="rounded-2xl bg-[#0b101d] border-2 border-emerald-500/60 p-4 flex flex-col justify-between">
+              <div class="flex items-center justify-between gap-2 mb-2">
+                <span class="font-arcade text-xs text-emerald-400 tracking-wider uppercase">OST PLAYBOOK TOPIC (330 Qs)</span>
+                <button id="openTopicSelectBtn" class="px-3.5 py-1 rounded-lg bg-[#0b2922] hover:bg-emerald-500/25 border border-emerald-400/70 font-arcade text-xs text-emerald-300 tracking-wider uppercase cursor-pointer transition">
+                  SELECT TOPIC
+                </button>
+              </div>
+              <div class="rounded-xl bg-[#080c16] border border-slate-800/90 px-3.5 py-2.5 flex items-center justify-between gap-3">
+                <div class="min-w-0">
+                  <div id="hubTopicTitle" class="font-arcade text-sm sm:text-base text-white uppercase truncate">
+                    ALL OST TOPICS (MIXED)
+                  </div>
+                  <div id="hubTopicSubtitle" class="text-xs text-slate-400 truncate mt-0.5">
+                    All 11 Playbook Sheets • 330 Total Questions
+                  </div>
                 </div>
-                <div id="hubTopicSubtitle" class="text-xs text-slate-400 truncate mt-0.5">
-                  All 10 Playbook Sheets • 300 Total Questions
+                <span id="hubTopicCountBadge" class="px-2.5 py-1 rounded-lg bg-emerald-950 border border-emerald-500/50 text-emerald-300 font-arcade text-xs shrink-0">
+                  330 Qs
+                </span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 10-TEAM LADDER CHALLENGE PANEL -->
+        <div id="ladderPanel" class="hidden flex flex-col gap-3.5 sm:gap-4">
+          <!-- SAVED LADDER RESUME BANNER (AUTO-SHOWN WHEN A RUN IS IN PROGRESS OR SAVED MID-GAME) -->
+          <div id="ladderSavedBanner" class="hidden rounded-2xl bg-gradient-to-r from-[#0e1a2f] via-[#131d33] to-[#1a132b] border-2 border-cyan-400/80 p-3.5 sm:p-4 shadow-[0_0_25px_rgba(34,211,238,0.16)]">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div class="min-w-0">
+                <div class="flex flex-wrap items-center gap-2">
+                  <span id="ladderSavedBadge" class="px-2 py-0.5 rounded-full bg-cyan-500/20 border border-cyan-400/60 text-cyan-300 font-arcade text-[10px] sm:text-xs uppercase tracking-wider">
+                    SAVED LADDER RUN
+                  </span>
+                  <span id="ladderSavedCloudTag" class="text-[11px] font-semibold text-emerald-300">
+                    Saved locally
+                  </span>
+                </div>
+                <div id="ladderSavedHeadline" class="font-arcade text-base sm:text-xl text-white uppercase mt-1 truncate">
+                  GAME 1 OF 10 • NEXT: ATLANTA HAWKS
+                </div>
+                <div id="ladderSavedSubtext" class="text-xs text-slate-300 mt-0.5">
+                  Squad: LAL • Record: 0-0
                 </div>
               </div>
-              <span id="hubTopicCountBadge" class="px-2.5 py-1 rounded-lg bg-emerald-950 border border-emerald-500/50 text-emerald-300 font-arcade text-xs shrink-0">
-                300 Qs
-              </span>
+              <div class="flex items-center gap-2 shrink-0">
+                <button id="resumeSavedLadderBtn" type="button" class="tipoff-btn px-4 sm:px-5 py-2 rounded-xl font-arcade text-xs sm:text-sm text-white tracking-wider uppercase cursor-pointer">
+                  RESUME LADDER
+                </button>
+                <button id="clearSavedLadderBtn" type="button" class="px-3 py-2 rounded-xl bg-slate-900 hover:bg-rose-950/70 border border-slate-700 hover:border-rose-500/60 font-arcade text-xs text-slate-300 hover:text-rose-200 tracking-wider uppercase cursor-pointer transition">
+                  NEW RUN
+                </button>
+              </div>
             </div>
+          </div>
+
+          <!-- LADDER SETUP ROW: YOUR SQUAD + LADDER DIFFICULTY + OST TOPIC -->
+          <div class="grid grid-cols-1 lg:grid-cols-12 gap-3.5 sm:gap-4">
+            <!-- YOUR SQUAD (P1) FOR LADDER -->
+            <div class="lg:col-span-4 rounded-2xl bg-[#0b101d] border-2 border-amber-400/75 p-3.5 sm:p-4 flex flex-col justify-between">
+              <div class="flex items-center justify-between mb-2.5">
+                <span class="font-arcade text-xs text-amber-400 tracking-wider uppercase">YOUR LADDER SQUAD</span>
+                <button id="ladderChangeTeamBtn" type="button" class="px-3 py-1 rounded-lg bg-[#1d1b18] hover:bg-amber-500/20 border border-amber-400/70 font-arcade text-[11px] text-amber-300 tracking-wider uppercase cursor-pointer transition">
+                  CHANGE TEAM
+                </button>
+              </div>
+              <div class="flex items-center gap-3">
+                <div id="ladderPlayerBadge" class="w-12 h-12 rounded-xl flex items-center justify-center font-arcade text-lg text-white border-2 border-white/80 shrink-0 shadow" style="background:#552583;">
+                  LAL
+                </div>
+                <div class="min-w-0">
+                  <div id="ladderPlayerTeamName" class="font-arcade text-base sm:text-lg text-white uppercase truncate">
+                    LOS ANGELES LAKERS
+                  </div>
+                  <div id="ladderPlayerDuoNames" class="text-xs text-slate-300 truncate">
+                    Luka Doncic • Austin Reaves
+                  </div>
+                </div>
+              </div>
+              <div class="mt-3 pt-2.5 border-t border-slate-800/90 flex items-center justify-between gap-2">
+                <span class="text-[11px] text-emerald-300 font-bold truncate" id="ladderTopicLabel">OST: ALL TOPICS</span>
+                <button id="ladderTopicBtn" type="button" class="px-2.5 py-1 rounded-lg bg-[#0b2922] hover:bg-emerald-500/25 border border-emerald-400/70 font-arcade text-[10px] text-emerald-300 tracking-wider uppercase cursor-pointer shrink-0">
+                  TOPIC
+                </button>
+              </div>
+            </div>
+
+            <!-- 4 LADDER DIFFICULTY MODES -->
+            <div class="lg:col-span-8 rounded-2xl bg-[#0b101d] border-2 border-orange-500/60 p-3.5 sm:p-4 flex flex-col justify-between">
+              <div class="flex flex-wrap items-center justify-between gap-2 mb-2.5">
+                <span class="font-arcade text-xs sm:text-sm text-orange-400 tracking-wider uppercase">SELECT LADDER DIFFICULTY (10 TEAMS)</span>
+                <span id="ladderDiffSummaryTag" class="text-[11px] font-bold text-slate-300">
+                  10 Random NBA Teams • All-Star AI
+                </span>
+              </div>
+              <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                <button data-ladder-diff="rookie" type="button" class="ladder-diff-btn rounded-xl p-2.5 border text-left transition cursor-pointer">
+                  <div class="font-arcade text-xs sm:text-sm uppercase">ROOKIE</div>
+                  <div class="text-[10px] opacity-85 mt-0.5 leading-tight">10 Random NBA Teams</div>
+                </button>
+                <button data-ladder-diff="allstar" type="button" class="ladder-diff-btn rounded-xl p-2.5 border text-left transition cursor-pointer">
+                  <div class="font-arcade text-xs sm:text-sm uppercase">ALL-STAR</div>
+                  <div class="text-[10px] opacity-85 mt-0.5 leading-tight">10 Random NBA Teams</div>
+                </button>
+                <button data-ladder-diff="legend" type="button" class="ladder-diff-btn rounded-xl p-2.5 border text-left transition cursor-pointer">
+                  <div class="font-arcade text-xs sm:text-sm uppercase">LEGEND</div>
+                  <div class="text-[10px] opacity-85 mt-0.5 leading-tight">#9 Heights Legends • #10 Algebra Titans</div>
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <!-- 10-TEAM LADDER BRACKET VIEW -->
+          <div class="rounded-2xl bg-[#0b101d] border border-slate-800 p-3.5 sm:p-4">
+            <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+              <div class="flex flex-wrap items-center gap-2">
+                <div class="font-arcade text-xs sm:text-sm text-cyan-400 tracking-wider uppercase">
+                  10-TEAM LADDER CLIMB
+                </div>
+                <span id="ladderLoadStatus" class="hidden text-[11px] font-bold text-amber-300"></span>
+              </div>
+              <div class="flex flex-wrap items-center gap-2">
+                <button id="loadLadderBtn" type="button" class="px-3 py-1 rounded-lg bg-cyan-950/85 hover:bg-cyan-900 border border-cyan-400/75 font-arcade text-[10px] sm:text-xs text-cyan-200 tracking-wider uppercase cursor-pointer transition">
+                  LOAD SAVED
+                </button>
+                <button id="rerollLadderBtn" type="button" class="px-3 py-1 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-700 font-arcade text-[10px] sm:text-xs text-slate-300 tracking-wider uppercase cursor-pointer transition">
+                  SHUFFLE RANDOM TEAMS
+                </button>
+              </div>
+            </div>
+            <div id="ladderBracketGrid" class="grid grid-cols-2 sm:grid-cols-5 gap-2"></div>
           </div>
         </div>
 
@@ -442,7 +567,7 @@
             </div>
           </div>
           <div class="hidden lg:block shrink-0">
-            <button id="startMatchBtnDesktop" type="button" class="tipoff-btn px-10 py-3.5 rounded-2xl font-arcade text-3xl text-white tracking-wider uppercase cursor-pointer">
+            <button id="startMatchBtnDesktop" type="button" class="tipoff-btn px-10 py-3.5 rounded-2xl font-arcade text-2xl sm:text-3xl text-white tracking-wider uppercase cursor-pointer">
               TIP OFF!
             </button>
           </div>
@@ -452,7 +577,7 @@
 
       <!-- ALWAYS-PINNED MOBILE / TABLET TIP OFF DOCK (SEPARATE FROM SCROLL BOX) -->
       <div id="menuMobileDock" class="lg:hidden shrink-0 px-3 pt-2.5 pb-[max(0.75rem,env(safe-area-inset-bottom))] bg-[#090f1d] border-t-2 border-orange-500/40 shadow-[0_-10px_28px_rgba(0,0,0,0.75)]">
-        <button id="startMatchBtn" type="button" class="tipoff-btn w-full py-3 rounded-2xl font-arcade text-2xl text-white tracking-wider uppercase cursor-pointer">
+        <button id="startMatchBtn" type="button" class="tipoff-btn w-full py-3 rounded-2xl font-arcade text-xl sm:text-2xl text-white tracking-wider uppercase cursor-pointer">
           TIP OFF!
         </button>
       </div>
@@ -468,8 +593,8 @@
             <h2 id="teamSelectTitle" class="font-arcade text-xl sm:text-4xl text-amber-400 tracking-wide uppercase truncate">
               SELECT YOUR 2026-27 NBA SQUAD (P1)
             </h2>
-            <p class="text-xs sm:text-sm text-slate-400 mt-0.5">
-              All 30 NBA franchises with authentic 2026-27 duos &amp; skill ratings
+            <p id="teamSelectSubtitle" class="text-xs sm:text-sm text-slate-400 mt-0.5">
+              All 30 NBA franchises • Beat the Legend 10-Team Ladder to unlock the 99 OVR squads
             </p>
           </div>
           <div class="flex items-center gap-2 w-full sm:w-auto">
@@ -499,7 +624,7 @@
               SELECT ALGEBRA 1 OST PLAYBOOK TOPIC
             </h2>
             <p class="text-xs sm:text-sm text-slate-400 mt-0.5">
-              300 Playbook-Style Questions across all 10 bold OST topics (30 questions per topic). Switch anytime!
+              330 Playbook-Style Questions across all 11 OST topics (30 questions per topic). Switch anytime!
             </p>
           </div>
           <button id="closeTopicSelectBtn" class="px-5 py-2 sm:py-2.5 rounded-xl bg-[#131b2e] hover:bg-slate-800 border border-slate-600 font-arcade text-xs sm:text-sm text-white tracking-wider uppercase cursor-pointer self-start sm:self-auto shrink-0">
@@ -596,9 +721,14 @@
           </div>
         </div>
 
-        <button id="periodContinueBtn" class="tipoff-btn w-full py-3 rounded-xl font-arcade text-lg sm:text-xl text-white tracking-wider cursor-pointer">
-          START NEXT QUARTER
-        </button>
+        <div class="flex flex-col gap-2.5">
+          <button id="periodContinueBtn" class="tipoff-btn w-full py-3 rounded-xl font-arcade text-lg sm:text-xl text-white tracking-wider cursor-pointer">
+            START NEXT QUARTER
+          </button>
+          <button id="periodSecondaryBtn" type="button" class="hidden w-full py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 font-arcade text-sm sm:text-base text-slate-200 tracking-wider uppercase cursor-pointer">
+            SAVE LADDER &amp; EXIT TO HUB
+          </button>
+        </div>
       </div>
     </section>
 
@@ -610,6 +740,9 @@
         <div class="flex flex-col gap-2.5">
           <button id="resumeGameBtn" class="tipoff-btn py-2.5 rounded-xl font-arcade text-lg text-white tracking-wider cursor-pointer">
             RESUME GAME
+          </button>
+          <button id="pauseSaveLadderBtn" type="button" class="hidden py-2.5 rounded-xl bg-cyan-950/85 hover:bg-cyan-900 border border-cyan-400/80 font-arcade text-base text-cyan-200 tracking-wider uppercase cursor-pointer">
+            SAVE LADDER &amp; EXIT
           </button>
           <button id="pauseChangeTopicBtn" class="py-2.5 rounded-xl bg-[#0b2922] hover:bg-emerald-500/25 border border-emerald-400/70 font-arcade text-base text-emerald-300 tracking-wider cursor-pointer">
             CHANGE OST TOPIC
@@ -703,7 +836,7 @@
     </div>
   </main>
 
-  <!-- 300-PROBLEM OST PLAYBOOK BANK -->
+  <!-- 330-PROBLEM OST PLAYBOOK BANK -->
   <script src="./ost-problems.js"></script>
 
   <script>
@@ -979,11 +1112,18 @@
 
     const state = {
       mode: 'MENU', // MENU | PLAYING | PAUSED | MATH_TIMEOUT | PERIOD_BREAK | GAME_OVER
+      gameType: 'quick', // 'quick' | 'ladder'
+      activeMatchMode: 'quick', // 'quick' | 'ladder'
       playerTeamId: 'LAL',
       cpuTeamId: 'BOS',
       selectingSide: 'player',
       teamSearchQuery: '',
       cpuDiff: 'allstar', // rookie | allstar | legend
+      ladderDifficulty: 'allstar', // rookie | allstar | legend
+      ladderDraftTeams: [],
+      savedLadder: null,
+      legendUnlocked: false,
+      isSignedIn: false,
       ostTopic: 'ALL',    // 'ALL' or one of window.OST_TOPICS ids
       topicModalReturnMode: 'MENU',
       soundOn: true,
@@ -1449,7 +1589,7 @@
           id: 'ALL',
           title: 'All OST Topics (Mixed)',
           shortTitle: 'All Topics',
-          subtitle: 'All 10 Playbook Sheets • 300 Total Questions',
+          subtitle: 'All 11 Playbook Sheets • 330 Total Questions',
           count: (window.OST_PROBLEMS || []).length,
           badgeColor: '#10b981'
         };
@@ -1459,34 +1599,374 @@
       return { ...t, count };
     }
 
+    const LADDER_DIFF_META = {
+      rookie: { label: 'ROOKIE', desc: '10 Random NBA Teams • Rookie AI', badgeClass: 'text-emerald-300 border-emerald-400 bg-[#0b261e]' },
+      allstar: { label: 'ALL-STAR', desc: '10 Random NBA Teams • All-Star AI', badgeClass: 'text-sky-300 border-sky-400 bg-[#0c2334]' },
+      legend: { label: 'LEGEND', desc: '8 Random • #9 Heights Legends • #10 Algebra Titans', badgeClass: 'text-amber-300 border-amber-400 bg-[#261b0c]' }
+    };
+
+    function createEmptyMidMatch() {
+      return {
+        active: false,
+        quarter: 1,
+        clock: CONFIG.QUARTER_DURATION,
+        mathTimer: CONFIG.MATH_INTERVAL,
+        playerScore: 0,
+        cpuScore: 0,
+        playerTurbo: 100,
+        cpuTurbo: 100,
+        playerStreak: 0,
+        cpuStreak: 0,
+        dunksCount: 0,
+        blocksCount: 0,
+        mathCorrect: 0,
+        mathTotal: 0,
+        p0Foul: 0,
+        p1Foul: 0,
+        p2Foul: 0,
+        p3Foul: 0
+      };
+    }
+
+    function normalizeLadderDifficultyLocal(val) {
+      if (val === 'rookie' || val === 'allstar' || val === 'legend') return val;
+      if (val === 'easy') return 'rookie';
+      if (val === 'medium') return 'allstar';
+      if (val === 'hard' || val === 'expert') return 'legend';
+      return null;
+    }
+
+    function buildLadderTeams(difficulty, playerTeamId) {
+      const pool = NBA_TEAMS
+        .filter(t => t.id !== 'HTL' && t.id !== 'ALG' && t.id !== playerTeamId)
+        .map(t => t.id);
+      for (let i = pool.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        const tmp = pool[i];
+        pool[i] = pool[j];
+        pool[j] = tmp;
+      }
+      if (difficulty === 'legend') {
+        return pool.slice(0, 8).concat(['HTL', 'ALG']);
+      }
+      return pool.slice(0, 10);
+    }
+
+    function sanitizeLocalLadder(raw) {
+      if (!raw || typeof raw !== 'object') return null;
+      const diff = normalizeLadderDifficultyLocal(raw.difficulty);
+      if (!diff) return null;
+      if (!Array.isArray(raw.teams) || raw.teams.length !== 10) return null;
+      const teams = raw.teams.map(id => (NBA_TEAMS.some(t => t.id === id) ? id : 'ATL'));
+      if (diff === 'legend') {
+        teams[8] = 'HTL';
+        teams[9] = 'ALG';
+      }
+      const mm = raw.midMatch && typeof raw.midMatch === 'object' ? raw.midMatch : {};
+      return {
+        difficulty: diff,
+        playerTeamId: NBA_TEAMS.some(t => t.id === raw.playerTeamId) ? raw.playerTeamId : 'LAL',
+        ostTopic: (raw.ostTopic === 'ALL' || (window.OST_TOPICS || []).some(t => t.id === raw.ostTopic)) ? raw.ostTopic : 'ALL',
+        teams,
+        currentIndex: Math.max(0, Math.min(9, Math.floor(Number(raw.currentIndex) || 0))),
+        wins: Math.max(0, Math.min(10, Math.floor(Number(raw.wins) || 0))),
+        losses: Math.max(0, Math.min(1000, Math.floor(Number(raw.losses) || 0))),
+        completed: Boolean(raw.completed),
+        midMatch: {
+          active: Boolean(mm.active),
+          quarter: Math.max(1, Math.min(20, Math.floor(Number(mm.quarter) || 1))),
+          clock: Math.max(0, Math.min(600, Number.isFinite(Number(mm.clock)) ? Number(mm.clock) : CONFIG.QUARTER_DURATION)),
+          mathTimer: Math.max(0, Math.min(120, Number.isFinite(Number(mm.mathTimer)) ? Number(mm.mathTimer) : CONFIG.MATH_INTERVAL)),
+          playerScore: Math.max(0, Math.min(999, Math.floor(Number(mm.playerScore) || 0))),
+          cpuScore: Math.max(0, Math.min(999, Math.floor(Number(mm.cpuScore) || 0))),
+          playerTurbo: Math.max(0, Math.min(100, Number.isFinite(Number(mm.playerTurbo)) ? Number(mm.playerTurbo) : 100)),
+          cpuTurbo: Math.max(0, Math.min(100, Number.isFinite(Number(mm.cpuTurbo)) ? Number(mm.cpuTurbo) : 100)),
+          playerStreak: Math.max(0, Math.min(999, Math.floor(Number(mm.playerStreak) || 0))),
+          cpuStreak: Math.max(0, Math.min(999, Math.floor(Number(mm.cpuStreak) || 0))),
+          dunksCount: Math.max(0, Math.min(999, Math.floor(Number(mm.dunksCount) || 0))),
+          blocksCount: Math.max(0, Math.min(999, Math.floor(Number(mm.blocksCount) || 0))),
+          mathCorrect: Math.max(0, Math.min(999, Math.floor(Number(mm.mathCorrect) || 0))),
+          mathTotal: Math.max(0, Math.min(999, Math.floor(Number(mm.mathTotal) || 0))),
+          p0Foul: Math.max(0, Math.min(4, Math.floor(Number(mm.p0Foul) || 0))),
+          p1Foul: Math.max(0, Math.min(4, Math.floor(Number(mm.p1Foul) || 0))),
+          p2Foul: Math.max(0, Math.min(4, Math.floor(Number(mm.p2Foul) || 0))),
+          p3Foul: Math.max(0, Math.min(4, Math.floor(Number(mm.p3Foul) || 0)))
+        }
+      };
+    }
+
+    function persistSavedLadder(ladderObj) {
+      const clean = sanitizeLocalLadder(ladderObj);
+      state.savedLadder = clean;
+      try {
+        if (clean) {
+          localStorage.setItem('nba_jam_ladder_save_v1', JSON.stringify(clean));
+        } else {
+          localStorage.removeItem('nba_jam_ladder_save_v1');
+        }
+      } catch (e) {}
+      try {
+        if (window.parent && window.parent !== window) {
+          window.parent.postMessage(
+            clean ? { type: 'OST_LADDER_SAVE', ladder: clean } : { type: 'OST_LADDER_CLEAR' },
+            window.location.origin
+          );
+        }
+      } catch (e) {}
+    }
+
+    function clearSavedLadder() {
+      persistSavedLadder(null);
+      state.ladderDraftTeams = buildLadderTeams(state.ladderDifficulty, state.playerTeamId);
+    }
+
+    function getActiveCpuDifficultyMultiplier() {
+      if (state.activeMatchMode !== 'ladder' || !state.savedLadder) {
+        return state.cpuDiff === 'legend' ? 1.14 : (state.cpuDiff === 'allstar' ? 0.99 : 0.82);
+      }
+      const rung = state.savedLadder.currentIndex || 0;
+      const diff = state.savedLadder.difficulty;
+      if (diff === 'rookie') return 0.78 + rung * 0.01;
+      if (diff === 'allstar') return 0.92 + rung * 0.015;
+      return 1.04 + rung * 0.018; // legend
+    }
+
     function savePreferences() {
       try {
         localStorage.setItem('nba_jam_2026_prefs', JSON.stringify({
+          gameType: state.gameType,
           playerTeamId: state.playerTeamId,
           cpuTeamId: state.cpuTeamId,
           cpuDiff: state.cpuDiff,
+          ladderDifficulty: state.ladderDifficulty,
           ostTopic: state.ostTopic,
           soundOn: state.soundOn
         }));
       } catch (e) {}
     }
 
+    function isLegendBossTeam(teamId) {
+      return teamId === 'HTL' || teamId === 'ALG';
+    }
+
+    function enforceTeamSelectionLock() {
+      if (state.legendUnlocked) return;
+      if (isLegendBossTeam(state.playerTeamId)) {
+        state.playerTeamId = 'LAL';
+        state.ladderDraftTeams = buildLadderTeams(state.ladderDifficulty, state.playerTeamId);
+      }
+      if (isLegendBossTeam(state.cpuTeamId)) {
+        state.cpuTeamId = 'BOS';
+      }
+    }
+
     function loadPreferences() {
       try {
         const raw = localStorage.getItem('nba_jam_2026_prefs');
-        if (!raw) return;
-        const p = JSON.parse(raw);
-        if (p.playerTeamId && NBA_TEAMS.some(t => t.id === p.playerTeamId)) state.playerTeamId = p.playerTeamId;
-        if (p.cpuTeamId && NBA_TEAMS.some(t => t.id === p.cpuTeamId)) state.cpuTeamId = p.cpuTeamId;
-        if (['rookie', 'allstar', 'legend'].includes(p.cpuDiff)) state.cpuDiff = p.cpuDiff;
-        if (p.ostTopic === 'ALL' || (window.OST_TOPICS || []).some(t => t.id === p.ostTopic)) {
-          state.ostTopic = p.ostTopic;
+        if (raw) {
+          const p = JSON.parse(raw);
+          if (p.gameType === 'quick' || p.gameType === 'ladder') state.gameType = p.gameType;
+          if (p.playerTeamId && NBA_TEAMS.some(t => t.id === p.playerTeamId)) state.playerTeamId = p.playerTeamId;
+          if (p.cpuTeamId && NBA_TEAMS.some(t => t.id === p.cpuTeamId)) state.cpuTeamId = p.cpuTeamId;
+          if (['rookie', 'allstar', 'legend'].includes(p.cpuDiff)) state.cpuDiff = p.cpuDiff;
+          const normLd = normalizeLadderDifficultyLocal(p.ladderDifficulty);
+          if (normLd) state.ladderDifficulty = normLd;
+          if (p.ostTopic === 'ALL' || (window.OST_TOPICS || []).some(t => t.id === p.ostTopic)) {
+            state.ostTopic = p.ostTopic;
+          }
+          if (typeof p.soundOn === 'boolean') state.soundOn = p.soundOn;
         }
-        if (typeof p.soundOn === 'boolean') state.soundOn = p.soundOn;
       } catch (e) {}
+      try {
+        const rawLadder = localStorage.getItem('nba_jam_ladder_save_v1');
+        if (rawLadder) {
+          state.savedLadder = sanitizeLocalLadder(JSON.parse(rawLadder));
+        }
+      } catch (e) {}
+      try {
+        const guestUnlock = localStorage.getItem('nba_jam_legend_unlocked_v1') === '1';
+        const fromCompletedLegend = Boolean(
+          state.savedLadder && state.savedLadder.completed && state.savedLadder.difficulty === 'legend'
+        );
+        state.legendUnlocked = guestUnlock || fromCompletedLegend;
+      } catch (e) {}
+      enforceTeamSelectionLock();
+      if (!state.ladderDraftTeams || state.ladderDraftTeams.length !== 10) {
+        state.ladderDraftTeams = buildLadderTeams(state.ladderDifficulty, state.playerTeamId);
+      }
+    }
+
+    function renderLadderHubUI() {
+      const saved = state.savedLadder;
+      const savedBanner = document.getElementById('ladderSavedBanner');
+      if (savedBanner) {
+        if (saved) {
+          savedBanner.classList.remove('hidden');
+          const diffMeta = LADDER_DIFF_META[saved.difficulty] || LADDER_DIFF_META.allstar;
+          const sqTeam = getTeamById(saved.playerTeamId);
+          const oppTeam = getTeamById(saved.teams[saved.currentIndex]);
+          const badgeEl = document.getElementById('ladderSavedBadge');
+          const cloudEl = document.getElementById('ladderSavedCloudTag');
+          const headEl = document.getElementById('ladderSavedHeadline');
+          const subEl = document.getElementById('ladderSavedSubtext');
+          const resumeBtn = document.getElementById('resumeSavedLadderBtn');
+
+          if (badgeEl) {
+            badgeEl.textContent = saved.completed
+              ? `${diffMeta.label} CHAMPION RUN`
+              : `${diffMeta.label} LADDER • GAME ${saved.currentIndex + 1}/10`;
+          }
+          if (cloudEl) {
+            cloudEl.textContent = state.isSignedIn ? 'Synced to Google Account' : 'Saved on this device';
+          }
+          if (saved.completed) {
+            if (headEl) headEl.textContent = `10 / 10 LADDER CONQUERED! (${saved.wins}W - ${saved.losses}L)`;
+            if (subEl) subEl.textContent = `Champions: ${sqTeam.city} ${sqTeam.name} • Click New Run to climb again`;
+            if (resumeBtn) resumeBtn.classList.add('hidden');
+          } else {
+            if (resumeBtn) {
+              resumeBtn.classList.remove('hidden');
+              resumeBtn.textContent = saved.midMatch && saved.midMatch.active
+                ? `RESUME ${saved.currentIndex + 1}/10`
+                : `PLAY ${saved.currentIndex + 1}/10`;
+            }
+            if (saved.midMatch && saved.midMatch.active) {
+              const mm = saved.midMatch;
+              const mins = Math.floor(mm.clock / 60);
+              const secs = String(Math.floor(mm.clock % 60)).padStart(2, '0');
+              const qStr = mm.quarter <= 4 ? `Q${mm.quarter}` : `OT${mm.quarter - 4}`;
+              if (headEl) headEl.textContent = `SAVED IN GAME ${saved.currentIndex + 1}/10 VS ${oppTeam.city.toUpperCase()} ${oppTeam.name.toUpperCase()}`;
+              if (subEl) subEl.textContent = `${sqTeam.id} ${mm.playerScore} - ${mm.cpuScore} ${oppTeam.id} (${qStr} ${mins}:${secs}) • Record: ${saved.wins}W-${saved.losses}L`;
+            } else {
+              if (headEl) headEl.textContent = `GAME ${saved.currentIndex + 1} OF 10 • VS ${oppTeam.city.toUpperCase()} ${oppTeam.name.toUpperCase()}`;
+              if (subEl) subEl.textContent = `Your Squad: ${sqTeam.city} ${sqTeam.name} • Record: ${saved.wins}W-${saved.losses}L`;
+            }
+          }
+        } else {
+          savedBanner.classList.add('hidden');
+        }
+      }
+
+      const activeSaved = saved && !saved.completed ? saved : null;
+      const shownDiff = activeSaved ? activeSaved.difficulty : state.ladderDifficulty;
+      const shownTeamId = activeSaved ? activeSaved.playerTeamId : state.playerTeamId;
+      const shownTeams = saved ? saved.teams : state.ladderDraftTeams;
+
+      const lPlayerTeam = getTeamById(shownTeamId);
+      const lpBadge = document.getElementById('ladderPlayerBadge');
+      if (lpBadge) {
+        lpBadge.textContent = lPlayerTeam.id;
+        lpBadge.style.background = lPlayerTeam.primary;
+      }
+      const lpName = document.getElementById('ladderPlayerTeamName');
+      if (lpName) lpName.textContent = `${lPlayerTeam.city} ${lPlayerTeam.name}`.toUpperCase();
+      const lpDuo = document.getElementById('ladderPlayerDuoNames');
+      if (lpDuo) lpDuo.textContent = `${lPlayerTeam.players[0].name} • ${lPlayerTeam.players[1].name}`;
+
+      const lChangeTeamBtn = document.getElementById('ladderChangeTeamBtn');
+      if (lChangeTeamBtn) {
+        lChangeTeamBtn.classList.remove('hidden');
+      }
+
+      const lTopicMeta = getTopicMeta(activeSaved && activeSaved.ostTopic ? activeSaved.ostTopic : state.ostTopic);
+      const lTopicLabel = document.getElementById('ladderTopicLabel');
+      if (lTopicLabel) lTopicLabel.textContent = `OST: ${lTopicMeta.shortTitle.toUpperCase()}`;
+
+      document.querySelectorAll('.ladder-diff-btn').forEach(btn => {
+        const key = btn.dataset.ladderDiff;
+        const active = key === shownDiff;
+        const meta = LADDER_DIFF_META[key];
+        btn.disabled = false;
+        btn.className = `ladder-diff-btn rounded-xl p-2.5 border text-left transition cursor-pointer ${
+          active
+            ? `${meta.badgeClass} shadow-[0_0_16px_rgba(251,146,60,0.22)]`
+            : 'bg-[#080c16] border-slate-800 text-slate-300 hover:border-slate-600'
+        }`;
+      });
+
+      const diffTag = document.getElementById('ladderDiffSummaryTag');
+      if (diffTag) {
+        const meta = LADDER_DIFF_META[shownDiff] || LADDER_DIFF_META.allstar;
+        diffTag.textContent = meta.desc;
+      }
+
+      const isAutoShownCloudRun = Boolean(state.isSignedIn && saved && !saved.completed);
+      const loadBtn = document.getElementById('loadLadderBtn');
+      if (loadBtn) {
+        loadBtn.classList.toggle('hidden', isAutoShownCloudRun);
+        loadBtn.textContent = state.isSignedIn ? 'LOAD CLOUD LADDER' : 'LOAD SAVED';
+      }
+
+      const rerollBtn = document.getElementById('rerollLadderBtn');
+      if (rerollBtn) {
+        rerollBtn.classList.remove('hidden');
+      }
+
+      const grid = document.getElementById('ladderBracketGrid');
+      if (grid && shownTeams && shownTeams.length === 10) {
+        grid.innerHTML = shownTeams.map((tid, idx) => {
+          const team = getTeamById(tid);
+          const isLegendBoss = shownDiff === 'legend' && (idx === 8 || idx === 9);
+          const isDefeated = saved ? (saved.completed || idx < saved.currentIndex) : false;
+          const isCurrent = saved && !saved.completed && idx === saved.currentIndex;
+          const isMidGame = isCurrent && saved.midMatch && saved.midMatch.active;
+
+          let cardClass = 'bg-[#080c16] border-slate-800/90 text-slate-300';
+          let statusLabel = `GAME ${idx + 1}`;
+          let statusColor = 'text-slate-400';
+
+          if (isDefeated) {
+            cardClass = 'bg-emerald-950/35 border-emerald-500/60 text-emerald-100';
+            statusLabel = `✓ #${idx + 1} CLEARED`;
+            statusColor = 'text-emerald-300';
+          } else if (isCurrent) {
+            cardClass = 'bg-cyan-950/45 border-cyan-400 text-white shadow-[0_0_15px_rgba(34,211,238,0.2)]';
+            statusLabel = isMidGame ? `⏸ #${idx + 1} SAVED Q${saved.midMatch.quarter}` : `🔥 #${idx + 1} NEXT`;
+            statusColor = 'text-cyan-300';
+          } else if (isLegendBoss) {
+            cardClass = tid === 'ALG'
+              ? 'bg-[#0a1d2e] border-sky-400/80 text-sky-100'
+              : 'bg-[#261a0a] border-amber-400/80 text-amber-100';
+            statusLabel = tid === 'ALG' ? '⚡ FINAL #10' : '👑 BOSS #9';
+            statusColor = tid === 'ALG' ? 'text-sky-300' : 'text-amber-300';
+          }
+
+          return `
+            <div class="rounded-xl border p-2 flex flex-col justify-between ${cardClass}">
+              <div class="flex items-center justify-between gap-1 mb-1.5">
+                <span class="font-arcade text-[10px] tracking-wider ${statusColor}">${statusLabel}</span>
+                <span class="px-1.5 py-0.5 rounded font-arcade text-[10px] text-white border border-white/40" style="background:${team.primary};">${team.id}</span>
+              </div>
+              <div class="font-arcade text-xs text-white uppercase truncate">${team.city}</div>
+              <div class="text-[10px] text-slate-300 truncate">${team.name}</div>
+            </div>
+          `;
+        }).join('');
+      }
     }
 
     function refreshMenuUI() {
+      const isLadder = state.gameType === 'ladder';
+      const quickTab = document.getElementById('modeQuickBtn');
+      const ladderTab = document.getElementById('modeLadderBtn');
+      const quickPanel = document.getElementById('quickPlayPanel');
+      const ladderPanel = document.getElementById('ladderPanel');
+
+      if (quickTab && ladderTab) {
+        quickTab.className = `px-4 sm:px-6 py-2 rounded-xl font-arcade text-xs sm:text-sm tracking-wider uppercase cursor-pointer transition ${
+          !isLadder
+            ? 'bg-gradient-to-b from-orange-500 to-orange-700 text-white shadow'
+            : 'text-slate-400 hover:text-white'
+        }`;
+        ladderTab.className = `px-4 sm:px-6 py-2 rounded-xl font-arcade text-xs sm:text-sm tracking-wider uppercase cursor-pointer transition ${
+          isLadder
+            ? 'bg-gradient-to-b from-cyan-500 to-blue-700 text-white shadow'
+            : 'text-slate-400 hover:text-white'
+        }`;
+      }
+      if (quickPanel) quickPanel.classList.toggle('hidden', isLadder);
+      if (ladderPanel) ladderPanel.classList.toggle('hidden', !isLadder);
+
       const pTeam = getTeamById(state.playerTeamId);
       const cTeam = getTeamById(state.cpuTeamId);
 
@@ -1538,6 +2018,23 @@
 
       document.getElementById('toggleSoundBtn').textContent = state.soundOn ? 'SFX: ON' : 'SFX: OFF';
 
+      renderLadderHubUI();
+
+      let ctaText = 'TIP OFF!';
+      if (isLadder) {
+        if (state.savedLadder && !state.savedLadder.completed) {
+          ctaText = state.savedLadder.midMatch && state.savedLadder.midMatch.active
+            ? `RESUME ${state.savedLadder.currentIndex + 1}/10`
+            : `PLAY ${state.savedLadder.currentIndex + 1}/10`;
+        } else {
+          ctaText = 'PLAY 1/10';
+        }
+      }
+      const mobBtn = document.getElementById('startMatchBtn');
+      const dskBtn = document.getElementById('startMatchBtnDesktop');
+      if (mobBtn) mobBtn.textContent = ctaText;
+      if (dskBtn) dskBtn.textContent = ctaText;
+
       const menuControlsText = document.getElementById('menuControlsText');
       if (menuControlsText) {
         if (touchInput.isMobileOrTablet) {
@@ -1577,6 +2074,12 @@
       document.getElementById('teamSearchInput').value = '';
       document.getElementById('teamSelectTitle').textContent =
         side === 'player' ? 'SELECT YOUR 2026-27 NBA SQUAD (P1)' : 'SELECT OPPONENT NBA SQUAD (CPU)';
+      const subEl = document.getElementById('teamSelectSubtitle');
+      if (subEl) {
+        subEl.textContent = state.legendUnlocked
+          ? 'All 30 NBA franchises + 2 unlocked 99 OVR Boss Squads available!'
+          : 'All 30 NBA franchises • Beat the Legend 10-Team Ladder to unlock the 99 OVR squads';
+      }
       renderTeamSelectGrid();
       document.getElementById('teamSelectModal').classList.remove('hidden');
       document.getElementById('teamSearchInput').focus();
@@ -1599,31 +2102,51 @@
 
       const grid = document.getElementById('teamGrid');
       grid.innerHTML = filtered.map(t => {
-        const isSelected = t.id === currentSelectedId;
+        const isLocked = isLegendBossTeam(t.id) && !state.legendUnlocked;
+        const isUnlockedBoss = isLegendBossTeam(t.id) && state.legendUnlocked;
+        const isSelected = !isLocked && t.id === currentSelectedId;
         const p0Last = t.players[0].name.split(' ').pop();
         const p1Last = t.players[1].name.split(' ').pop();
         return `
           <button
             data-team-id="${t.id}"
-            class="team-card-btn text-left rounded-2xl p-4 transition cursor-pointer border-2 ${
-              isSelected
-                ? 'bg-[#171822] border-amber-400 shadow-[0_0_20px_rgba(250,204,21,0.18)]'
-                : 'bg-[#0c1220] border-slate-800 hover:border-slate-600'
+            ${isLocked ? 'disabled aria-disabled="true"' : ''}
+            class="team-card-btn text-left rounded-2xl p-4 transition border-2 ${
+              isLocked
+                ? 'bg-[#070a12] border-slate-800/80 opacity-65 cursor-not-allowed'
+                : isSelected
+                  ? 'bg-[#171822] border-amber-400 shadow-[0_0_20px_rgba(250,204,21,0.18)] cursor-pointer'
+                  : 'bg-[#0c1220] border-slate-800 hover:border-slate-600 cursor-pointer'
             }"
           >
             <div class="flex items-center gap-3.5 mb-3">
               <div class="w-12 h-12 rounded-xl flex items-center justify-center font-arcade text-base text-white border border-white/70 shrink-0 shadow" style="background:${t.primary};">
-                ${t.id}
+                ${isLocked ? '🔒' : t.id}
               </div>
-              <div class="min-w-0">
-                <div class="font-arcade text-lg text-white uppercase truncate">${t.city} ${t.name}</div>
+              <div class="min-w-0 flex-1">
+                <div class="flex items-center justify-between gap-2">
+                  <div class="font-arcade text-lg text-white uppercase truncate">${t.city} ${t.name}</div>
+                  ${
+                    isLocked
+                      ? '<span class="px-2 py-0.5 rounded bg-rose-950/90 border border-rose-500/60 font-arcade text-[10px] text-rose-300 shrink-0">LOCKED</span>'
+                      : isUnlockedBoss
+                        ? '<span class="px-2 py-0.5 rounded bg-amber-950/90 border border-amber-400/70 font-arcade text-[10px] text-amber-300 shrink-0">UNLOCKED</span>'
+                        : ''
+                  }
+                </div>
                 <div class="text-xs text-slate-300 truncate mt-0.5">${t.players[0].name} &amp; ${t.players[1].name}</div>
               </div>
             </div>
-            <div class="rounded-xl bg-[#070b14] border border-slate-800/90 px-3 py-2 flex items-center justify-between gap-2 text-[11px] text-slate-300">
-              <span class="truncate"><strong class="text-white">${p0Last}:</strong> 3PT ${t.players[0].three} | DNK ${t.players[0].dunk}</span>
-              <span class="truncate"><strong class="text-white">${p1Last}:</strong> 3PT ${t.players[1].three} | DNK ${t.players[1].dunk}</span>
-            </div>
+            ${
+              isLocked
+                ? `<div class="rounded-xl bg-[#0b101d] border border-amber-500/35 px-3 py-2 text-[11px] font-bold text-amber-300 text-center">
+                    Beat the Legend 10-Team Ladder to unlock this 99 OVR team
+                  </div>`
+                : `<div class="rounded-xl bg-[#070b14] border border-slate-800/90 px-3 py-2 flex items-center justify-between gap-2 text-[11px] text-slate-300">
+                    <span class="truncate"><strong class="text-white">${p0Last}:</strong> 3PT ${t.players[0].three} | DNK ${t.players[0].dunk}</span>
+                    <span class="truncate"><strong class="text-white">${p1Last}:</strong> 3PT ${t.players[1].three} | DNK ${t.players[1].dunk}</span>
+                  </div>`
+            }
           </button>
         `;
       }).join('');
@@ -1631,8 +2154,13 @@
       grid.querySelectorAll('.team-card-btn').forEach(card => {
         card.addEventListener('click', () => {
           const pickedId = card.dataset.teamId;
+          if (isLegendBossTeam(pickedId) && !state.legendUnlocked) return;
           if (state.selectingSide === 'player') {
             state.playerTeamId = pickedId;
+            if (state.savedLadder && (state.savedLadder.completed || state.savedLadder.playerTeamId !== pickedId)) {
+              persistSavedLadder(null);
+            }
+            state.ladderDraftTeams = buildLadderTeams(state.ladderDifficulty, state.playerTeamId);
           } else {
             state.cpuTeamId = pickedId;
           }
@@ -1645,7 +2173,7 @@
     }
 
     // =========================================================================
-    // 6. OST TOPIC SELECTOR MODAL & 300-PROBLEM DECK MANAGER
+    // 6. OST TOPIC SELECTOR MODAL & 330-PROBLEM DECK MANAGER
     // =========================================================================
     function openTopicSelectModal(returnMode) {
       state.topicModalReturnMode = returnMode;
@@ -1702,6 +2230,12 @@
         btn.addEventListener('click', () => {
           const picked = btn.dataset.topicId;
           state.ostTopic = picked;
+          if (state.savedLadder && !state.savedLadder.completed && (state.gameType === 'ladder' || state.activeMatchMode === 'ladder')) {
+            persistSavedLadder({
+              ...state.savedLadder,
+              ostTopic: picked
+            });
+          }
           savePreferences();
           refreshMenuUI();
           updateHud();
@@ -1926,6 +2460,7 @@
       const badge = document.getElementById('periodBadge');
       const title = document.getElementById('periodTitle');
       const btn = document.getElementById('periodContinueBtn');
+      const secBtn = document.getElementById('periodSecondaryBtn');
 
       const pTeam = getTeamById(state.playerTeamId);
       const cTeam = getTeamById(state.cpuTeamId);
@@ -1938,9 +2473,26 @@
       document.getElementById('statBlocks').textContent = state.blocksCount;
       document.getElementById('statMath').textContent = `${state.mathCorrect} / ${state.mathTotal}`;
 
-      badge.textContent = 'BOTH PLAYERS FOULED OUT (4 FOULS EACH)';
-      title.textContent = 'GAME OVER — FORFEIT LOSS!';
-      btn.textContent = 'PLAY AGAIN / TEAM SELECT';
+      if (state.activeMatchMode === 'ladder' && state.savedLadder) {
+        const updated = {
+          ...state.savedLadder,
+          losses: state.savedLadder.losses + 1,
+          midMatch: createEmptyMidMatch()
+        };
+        persistSavedLadder(updated);
+        badge.textContent = `LADDER GAME ${updated.currentIndex + 1}/10 • FORFEIT`;
+        title.textContent = 'BOTH PLAYERS FOULED OUT!';
+        btn.textContent = `RETRY ${updated.currentIndex + 1}/10`;
+        if (secBtn) {
+          secBtn.classList.remove('hidden');
+          secBtn.textContent = 'SAVE LADDER & EXIT TO HUB';
+        }
+      } else {
+        badge.textContent = 'BOTH PLAYERS FOULED OUT (4 FOULS EACH)';
+        title.textContent = 'GAME OVER — FORFEIT LOSS!';
+        btn.textContent = 'PLAY AGAIN / TEAM SELECT';
+        if (secBtn) secBtn.classList.add('hidden');
+      }
 
       modal.classList.remove('hidden');
       playTone(150, 'sawtooth', 0.5, 0.18, 70);
@@ -2011,20 +2563,21 @@
       state.ball.z = 36;
     }
 
-    function startMatch() {
-      state.quarter = 1;
-      state.clock = CONFIG.QUARTER_DURATION;
-      state.mathTimer = CONFIG.MATH_INTERVAL;
-      state.playerScore = 0;
-      state.cpuScore = 0;
-      state.playerTurbo = 100;
-      state.cpuTurbo = 100;
-      state.playerStreak = 0;
-      state.cpuStreak = 0;
-      state.dunksCount = 0;
-      state.blocksCount = 0;
-      state.mathCorrect = 0;
-      state.mathTotal = 0;
+    function launchCurrentMatch(midMatchSnapshot = null) {
+      const snap = midMatchSnapshot && midMatchSnapshot.active ? midMatchSnapshot : null;
+      state.quarter = snap ? snap.quarter : 1;
+      state.clock = snap ? snap.clock : CONFIG.QUARTER_DURATION;
+      state.mathTimer = snap ? snap.mathTimer : CONFIG.MATH_INTERVAL;
+      state.playerScore = snap ? snap.playerScore : 0;
+      state.cpuScore = snap ? snap.cpuScore : 0;
+      state.playerTurbo = snap ? snap.playerTurbo : 100;
+      state.cpuTurbo = snap ? snap.cpuTurbo : 100;
+      state.playerStreak = snap ? snap.playerStreak : 0;
+      state.cpuStreak = snap ? snap.cpuStreak : 0;
+      state.dunksCount = snap ? snap.dunksCount : 0;
+      state.blocksCount = snap ? snap.blocksCount : 0;
+      state.mathCorrect = snap ? snap.mathCorrect : 0;
+      state.mathTotal = snap ? snap.mathTotal : 0;
       state.particles = [];
       state.rimFlexLeft = 0;
       state.rimFlexRight = 0;
@@ -2033,7 +2586,24 @@
       state.pendingQuarterEnd = false;
       state.players = [];
 
+      if (!state.legendUnlocked) {
+        if (isLegendBossTeam(state.playerTeamId)) state.playerTeamId = 'LAL';
+        if (state.activeMatchMode === 'quick' && isLegendBossTeam(state.cpuTeamId)) state.cpuTeamId = 'BOS';
+      }
+
       setupCourtPositions('player');
+
+      if (snap && state.players.length >= 4) {
+        const fouls = [snap.p0Foul, snap.p1Foul, snap.p2Foul, snap.p3Foul];
+        fouls.forEach((f, idx) => {
+          state.players[idx].fouls = f;
+          state.players[idx].fouledOut = f >= 4;
+        });
+        if (state.players[0].fouledOut && !state.players[1].fouledOut) {
+          state.controlledIdx = 1;
+          state.ball.owner = 1;
+        }
+      }
 
       document.getElementById('menuOverlay').classList.add('hidden');
       document.getElementById('topHud').classList.remove('hidden');
@@ -2052,12 +2622,129 @@
       cBadge.style.background = cTeam.primary;
       document.getElementById('hudCpuName').textContent = cTeam.name.toUpperCase();
 
+      const pauseSaveBtn = document.getElementById('pauseSaveLadderBtn');
+      const quitBtn = document.getElementById('quitToMenuBtn');
+      if (pauseSaveBtn && quitBtn) {
+        if (state.activeMatchMode === 'ladder') {
+          pauseSaveBtn.classList.remove('hidden');
+          quitBtn.textContent = 'EXIT WITHOUT SAVING GAME';
+        } else {
+          pauseSaveBtn.classList.add('hidden');
+          quitBtn.textContent = 'QUIT TO TEAM SELECT';
+        }
+      }
+
       state.mode = 'PLAYING';
       resizeCanvas();
       updateHud();
       updateTouchControlsVisibility();
-      triggerAnnouncer('TIP OFF!', 1.2);
+      if (snap) {
+        triggerAnnouncer(`LADDER RESUMED! Q${state.quarter}`, 1.25);
+      } else if (state.activeMatchMode === 'ladder' && state.savedLadder) {
+        const rungNum = state.savedLadder.currentIndex + 1;
+        const isLegend = state.savedLadder.difficulty === 'legend';
+        if (isLegend && rungNum === 9) {
+          triggerAnnouncer(`BOSS #9: HEIGHTS LEGENDS!`, 1.4);
+        } else if (isLegend && rungNum === 10) {
+          triggerAnnouncer(`FINAL BOSS: ALGEBRA TITANS!`, 1.45);
+        } else if (rungNum === 10) {
+          triggerAnnouncer(`CHAMPIONSHIP GAME 10/10!`, 1.4);
+        } else {
+          triggerAnnouncer(`LADDER GAME ${rungNum}/10!`, 1.3);
+        }
+      } else {
+        triggerAnnouncer('TIP OFF!', 1.2);
+      }
       playTone(520, 'triangle', 0.22, 0.16, 780);
+    }
+
+    function startNewLadderAndLaunch() {
+      const hasValidDraft =
+        state.ladderDraftTeams &&
+        state.ladderDraftTeams.length === 10 &&
+        !state.ladderDraftTeams.includes(state.playerTeamId);
+      const drawn = hasValidDraft
+        ? state.ladderDraftTeams.slice()
+        : buildLadderTeams(state.ladderDifficulty, state.playerTeamId);
+      const freshLadder = {
+        difficulty: state.ladderDifficulty,
+        playerTeamId: state.playerTeamId,
+        ostTopic: state.ostTopic,
+        teams: drawn,
+        currentIndex: 0,
+        wins: 0,
+        losses: 0,
+        completed: false,
+        midMatch: createEmptyMidMatch()
+      };
+      persistSavedLadder(freshLadder);
+      state.activeMatchMode = 'ladder';
+      state.cpuTeamId = freshLadder.teams[0];
+      launchCurrentMatch(null);
+    }
+
+    function resumeSavedLadder() {
+      const saved = state.savedLadder;
+      if (!saved || saved.completed) {
+        startNewLadderAndLaunch();
+        return;
+      }
+      state.activeMatchMode = 'ladder';
+      state.playerTeamId = saved.playerTeamId;
+      state.ostTopic = saved.ostTopic || state.ostTopic;
+      state.cpuTeamId = saved.teams[saved.currentIndex];
+      launchCurrentMatch(saved.midMatch && saved.midMatch.active ? saved.midMatch : null);
+    }
+
+    function saveMidLadderAndExit() {
+      if (state.activeMatchMode !== 'ladder' || !state.savedLadder) return;
+      const snapshot = {
+        active: true,
+        quarter: Math.max(1, state.quarter),
+        clock: Math.max(0, state.clock),
+        mathTimer: Math.max(0, state.mathTimer),
+        playerScore: state.playerScore,
+        cpuScore: state.cpuScore,
+        playerTurbo: state.playerTurbo,
+        cpuTurbo: state.cpuTurbo,
+        playerStreak: state.playerStreak,
+        cpuStreak: state.cpuStreak,
+        dunksCount: state.dunksCount,
+        blocksCount: state.blocksCount,
+        mathCorrect: state.mathCorrect,
+        mathTotal: state.mathTotal,
+        p0Foul: state.players[0] ? state.players[0].fouls : 0,
+        p1Foul: state.players[1] ? state.players[1].fouls : 0,
+        p2Foul: state.players[2] ? state.players[2].fouls : 0,
+        p3Foul: state.players[3] ? state.players[3].fouls : 0
+      };
+      persistSavedLadder({
+        ...state.savedLadder,
+        ostTopic: state.ostTopic,
+        midMatch: snapshot
+      });
+      state.mode = 'MENU';
+      state.gameType = 'ladder';
+      resetTouchInputs();
+      document.getElementById('pauseModal').classList.add('hidden');
+      document.getElementById('topHud').classList.add('hidden');
+      document.getElementById('bottomControlsBar').classList.add('hidden');
+      document.getElementById('menuOverlay').classList.remove('hidden');
+      updateTouchControlsVisibility();
+      refreshMenuUI();
+    }
+
+    function startMatch() {
+      if (state.gameType === 'ladder') {
+        if (state.savedLadder && !state.savedLadder.completed) {
+          resumeSavedLadder();
+        } else {
+          startNewLadderAndLaunch();
+        }
+        return;
+      }
+      state.activeMatchMode = 'quick';
+      launchCurrentMatch(null);
     }
 
     function formatPlayerFoulBadge(p) {
@@ -2078,6 +2765,24 @@
       document.getElementById('hudCpuScore').textContent = state.cpuScore;
       document.getElementById('hudPlayerTurbo').style.width = `${Math.max(0, Math.min(100, state.playerTurbo))}%`;
       document.getElementById('hudCpuTurbo').style.width = `${Math.max(0, Math.min(100, state.cpuTurbo))}%`;
+
+      const ladderTag = document.getElementById('hudLadderTag');
+      if (ladderTag) {
+        if (state.activeMatchMode === 'ladder' && state.savedLadder) {
+          const rNum = state.savedLadder.currentIndex + 1;
+          const dLbl = (LADDER_DIFF_META[state.savedLadder.difficulty] || LADDER_DIFF_META.allstar).label;
+          if (state.savedLadder.difficulty === 'legend' && rNum === 9) {
+            ladderTag.textContent = `BOSS 9/10 • ${dLbl}`;
+          } else if (state.savedLadder.difficulty === 'legend' && rNum === 10) {
+            ladderTag.textContent = `FINAL 10/10 • ${dLbl}`;
+          } else {
+            ladderTag.textContent = `LADDER ${rNum}/10 • ${dLbl}`;
+          }
+          ladderTag.classList.remove('hidden');
+        } else {
+          ladderTag.classList.add('hidden');
+        }
+      }
 
       const topicMeta = getTopicMeta(state.ostTopic);
       const topicBtn = document.getElementById('hudTopicBtn');
@@ -2431,7 +3136,8 @@
       }
 
       if (nearestDef && nearestDef.side === 'cpu' && nearestDef.z === 0 && minDefDist < 130) {
-        const jumpChance = state.cpuDiff === 'legend' ? 0.82 : (state.cpuDiff === 'allstar' ? 0.58 : 0.3);
+        const diffMult = getActiveCpuDifficultyMultiplier();
+        const jumpChance = Math.max(0.25, Math.min(0.88, (diffMult - 0.55) * 1.15));
         if (Math.random() < jumpChance) {
           triggerBlockJump(nearestDef.idx + 2);
         }
@@ -2708,7 +3414,7 @@
     }
 
     function updateAiPlayers(dt) {
-      const diffMult = state.cpuDiff === 'legend' ? 1.14 : (state.cpuDiff === 'allstar' ? 0.99 : 0.82);
+      const diffMult = getActiveCpuDifficultyMultiplier();
 
       state.players.forEach((p, idx) => {
         if (p.fouledOut) return;
@@ -2968,6 +3674,7 @@
       const badge = document.getElementById('periodBadge');
       const title = document.getElementById('periodTitle');
       const btn = document.getElementById('periodContinueBtn');
+      const secBtn = document.getElementById('periodSecondaryBtn');
 
       const pTeam = getTeamById(state.playerTeamId);
       const cTeam = getTeamById(state.cpuTeamId);
@@ -2979,6 +3686,8 @@
       document.getElementById('statDunks').textContent = state.dunksCount;
       document.getElementById('statBlocks').textContent = state.blocksCount;
       document.getElementById('statMath').textContent = `${state.mathCorrect} / ${state.mathTotal}`;
+
+      if (secBtn) secBtn.classList.add('hidden');
 
       if (state.quarter < 4) {
         state.mode = 'PERIOD_BREAK';
@@ -2993,9 +3702,73 @@
       } else {
         state.mode = 'GAME_OVER';
         const won = state.playerScore > state.cpuScore;
-        badge.textContent = 'FINAL BUZZER';
-        title.textContent = won ? 'VICTORY! YOU WIN!' : 'FINAL SCORE';
-        btn.textContent = 'PLAY AGAIN / TEAM SELECT';
+
+        if (state.activeMatchMode === 'ladder' && state.savedLadder) {
+          const prev = state.savedLadder;
+          const diffMeta = LADDER_DIFF_META[prev.difficulty] || LADDER_DIFF_META.allstar;
+          if (won) {
+            if (prev.currentIndex >= 9) {
+              const champ = {
+                ...prev,
+                wins: 10,
+                completed: true,
+                midMatch: createEmptyMidMatch()
+              };
+              persistSavedLadder(champ);
+              if (prev.difficulty === 'legend') {
+                state.legendUnlocked = true;
+                try {
+                  localStorage.setItem('nba_jam_legend_unlocked_v1', '1');
+                } catch (e) {}
+                try {
+                  if (window.parent && window.parent !== window) {
+                    window.parent.postMessage({ type: 'OST_LEGEND_UNLOCKED' }, window.location.origin);
+                  }
+                } catch (e) {}
+                badge.textContent = 'LEGEND LADDER COMPLETE • 99 OVR TEAMS UNLOCKED!';
+              } else {
+                badge.textContent = `${diffMeta.label} LADDER COMPLETE • 10/10!`;
+              }
+              title.textContent = 'LADDER CHAMPION!';
+              btn.textContent = 'VIEW CHAMPIONSHIP BRACKET';
+            } else {
+              const nextIdx = prev.currentIndex + 1;
+              const nextOpp = getTeamById(prev.teams[nextIdx]);
+              const advanced = {
+                ...prev,
+                currentIndex: nextIdx,
+                wins: Math.min(10, prev.wins + 1),
+                midMatch: createEmptyMidMatch()
+              };
+              persistSavedLadder(advanced);
+              badge.textContent = `GAME ${prev.currentIndex + 1}/10 CLEARED • NEXT: ${nextOpp.city.toUpperCase()} ${nextOpp.name.toUpperCase()}`;
+              title.textContent = 'ADVANCING UP THE LADDER!';
+              btn.textContent = `PLAY ${nextIdx + 1}/10`;
+              if (secBtn) {
+                secBtn.classList.remove('hidden');
+                secBtn.textContent = 'SAVE LADDER & EXIT TO HUB';
+              }
+            }
+          } else {
+            const stayed = {
+              ...prev,
+              losses: prev.losses + 1,
+              midMatch: createEmptyMidMatch()
+            };
+            persistSavedLadder(stayed);
+            badge.textContent = `${diffMeta.label} LADDER • GAME ${prev.currentIndex + 1}/10`;
+            title.textContent = 'UPSET LOSS — TRY AGAIN!';
+            btn.textContent = `RETRY ${prev.currentIndex + 1}/10`;
+            if (secBtn) {
+              secBtn.classList.remove('hidden');
+              secBtn.textContent = 'SAVE PROGRESS & EXIT TO HUB';
+            }
+          }
+        } else {
+          badge.textContent = 'FINAL BUZZER';
+          title.textContent = won ? 'VICTORY! YOU WIN!' : 'FINAL SCORE';
+          btn.textContent = 'PLAY AGAIN / TEAM SELECT';
+        }
       }
 
       modal.classList.remove('hidden');
@@ -3556,6 +4329,118 @@
       });
     });
 
+    document.getElementById('modeQuickBtn').addEventListener('click', () => {
+      state.gameType = 'quick';
+      playTone(500, 'sine', 0.05, 0.08);
+      savePreferences();
+      refreshMenuUI();
+    });
+
+    document.getElementById('modeLadderBtn').addEventListener('click', () => {
+      state.gameType = 'ladder';
+      if (!state.ladderDraftTeams || state.ladderDraftTeams.length !== 10) {
+        state.ladderDraftTeams = buildLadderTeams(state.ladderDifficulty, state.playerTeamId);
+      }
+      playTone(540, 'sine', 0.06, 0.08);
+      savePreferences();
+      refreshMenuUI();
+    });
+
+    document.querySelectorAll('.ladder-diff-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const nextDiff = btn.dataset.ladderDiff;
+        if (!nextDiff) return;
+        const hasSavedDiffMismatch = Boolean(state.savedLadder && state.savedLadder.difficulty !== nextDiff);
+        const hasCompletedSave = Boolean(state.savedLadder && state.savedLadder.completed);
+        state.ladderDifficulty = nextDiff;
+        if (hasSavedDiffMismatch || hasCompletedSave) {
+          persistSavedLadder(null);
+          state.ladderDraftTeams = buildLadderTeams(state.ladderDifficulty, state.playerTeamId);
+        } else if (!state.savedLadder) {
+          state.ladderDraftTeams = buildLadderTeams(state.ladderDifficulty, state.playerTeamId);
+        }
+        playTone(510, 'sine', 0.06, 0.08);
+        savePreferences();
+        refreshMenuUI();
+      });
+    });
+
+    let ladderLoadStatusTimer = null;
+    function setLadderLoadStatus(message, tone = 'amber') {
+      const el = document.getElementById('ladderLoadStatus');
+      if (!el) return;
+      if (ladderLoadStatusTimer) {
+        clearTimeout(ladderLoadStatusTimer);
+        ladderLoadStatusTimer = null;
+      }
+      if (!message) {
+        el.textContent = '';
+        el.classList.add('hidden');
+        return;
+      }
+      el.className = `text-[11px] font-bold ${
+        tone === 'emerald' ? 'text-emerald-300' : (tone === 'rose' ? 'text-rose-300' : 'text-amber-300')
+      }`;
+      el.textContent = message;
+      el.classList.remove('hidden');
+      ladderLoadStatusTimer = setTimeout(() => {
+        el.classList.add('hidden');
+      }, 4500);
+    }
+
+    document.getElementById('loadLadderBtn').addEventListener('click', () => {
+      playTone(540, 'sine', 0.06, 0.08);
+      if (!state.isSignedIn) {
+        let localFound = null;
+        try {
+          const rawLocal = localStorage.getItem('nba_jam_ladder_save_v1');
+          if (rawLocal) localFound = sanitizeLocalLadder(JSON.parse(rawLocal));
+        } catch (e) {}
+        if (localFound && (!state.savedLadder || JSON.stringify(state.savedLadder) !== JSON.stringify(localFound))) {
+          state.savedLadder = localFound;
+          refreshMenuUI();
+          setLadderLoadStatus('Loaded saved ladder from this device!', 'emerald');
+          return;
+        }
+        if (window.parent && window.parent !== window) {
+          setLadderLoadStatus('Sign in with Google to load your saved ladder...', 'amber');
+          try {
+            window.parent.postMessage({ type: 'OST_SIGNIN_AND_LOAD_LADDER' }, window.location.origin);
+          } catch (e) {}
+        } else {
+          setLadderLoadStatus(localFound ? 'Saved ladder is already loaded.' : 'No saved ladder found on this device.', localFound ? 'emerald' : 'rose');
+        }
+        return;
+      }
+      setLadderLoadStatus('Checking account for saved ladder...', 'amber');
+      try {
+        if (window.parent && window.parent !== window) {
+          window.parent.postMessage({ type: 'OST_FETCH_LADDER_NOW' }, window.location.origin);
+        }
+      } catch (e) {}
+    });
+
+    document.getElementById('rerollLadderBtn').addEventListener('click', () => {
+      if (state.savedLadder) {
+        persistSavedLadder(null);
+      }
+      state.ladderDraftTeams = buildLadderTeams(state.ladderDifficulty, state.playerTeamId);
+      setLadderLoadStatus('');
+      playTone(560, 'triangle', 0.08, 0.09);
+      refreshMenuUI();
+    });
+
+    document.getElementById('resumeSavedLadderBtn').addEventListener('click', resumeSavedLadder);
+    document.getElementById('clearSavedLadderBtn').addEventListener('click', () => {
+      clearSavedLadder();
+      setLadderLoadStatus('');
+      playTone(320, 'sine', 0.08, 0.08);
+      refreshMenuUI();
+    });
+
+    document.getElementById('ladderChangeTeamBtn').addEventListener('click', () => openTeamSelectModal('player'));
+    document.getElementById('ladderTopicBtn').addEventListener('click', () => openTopicSelectModal('MENU'));
+
     document.getElementById('openPlayerSelectBtn').addEventListener('click', () => openTeamSelectModal('player'));
     document.getElementById('openCpuSelectBtn').addEventListener('click', () => openTeamSelectModal('cpu'));
     document.getElementById('closeTeamSelectBtn').addEventListener('click', () => {
@@ -3585,11 +4470,25 @@
     document.getElementById('mathNextBtn').addEventListener('click', resumeFromMathTimeout);
     document.getElementById('hudPauseBtn').addEventListener('click', togglePause);
     document.getElementById('resumeGameBtn').addEventListener('click', togglePause);
+    document.getElementById('pauseSaveLadderBtn').addEventListener('click', saveMidLadderAndExit);
 
     document.getElementById('quitToMenuBtn').addEventListener('click', () => {
       state.mode = 'MENU';
+      if (state.activeMatchMode === 'ladder') state.gameType = 'ladder';
       resetTouchInputs();
       document.getElementById('pauseModal').classList.add('hidden');
+      document.getElementById('topHud').classList.add('hidden');
+      document.getElementById('bottomControlsBar').classList.add('hidden');
+      document.getElementById('menuOverlay').classList.remove('hidden');
+      updateTouchControlsVisibility();
+      refreshMenuUI();
+    });
+
+    document.getElementById('periodSecondaryBtn').addEventListener('click', () => {
+      document.getElementById('periodModal').classList.add('hidden');
+      state.mode = 'MENU';
+      state.gameType = 'ladder';
+      resetTouchInputs();
       document.getElementById('topHud').classList.add('hidden');
       document.getElementById('bottomControlsBar').classList.add('hidden');
       document.getElementById('menuOverlay').classList.remove('hidden');
@@ -3600,7 +4499,12 @@
     document.getElementById('periodContinueBtn').addEventListener('click', () => {
       document.getElementById('periodModal').classList.add('hidden');
       if (state.mode === 'GAME_OVER') {
+        if (state.activeMatchMode === 'ladder' && state.savedLadder && !state.savedLadder.completed) {
+          resumeSavedLadder();
+          return;
+        }
         state.mode = 'MENU';
+        if (state.activeMatchMode === 'ladder') state.gameType = 'ladder';
         resetTouchInputs();
         document.getElementById('topHud').classList.add('hidden');
         document.getElementById('bottomControlsBar').classList.add('hidden');
@@ -3622,8 +4526,80 @@
 
     window.addEventListener('message', (event) => {
       if (event.origin !== window.location.origin) return;
-      if (event.data && event.data.type === 'OST_PAUSE_IF_PLAYING' && state.mode === 'PLAYING') {
+      if (!event.data || typeof event.data !== 'object') return;
+      if (event.data.type === 'OST_PAUSE_IF_PLAYING' && state.mode === 'PLAYING') {
         togglePause();
+        return;
+      }
+      if (event.data.type === 'OST_LADDER_SYNC') {
+        state.isSignedIn = Boolean(event.data.isSignedIn);
+        const incoming = sanitizeLocalLadder(event.data.ladder);
+        if (incoming) {
+          state.savedLadder = incoming;
+          try {
+            localStorage.setItem('nba_jam_ladder_save_v1', JSON.stringify(incoming));
+          } catch (e) {}
+        } else if (state.isSignedIn) {
+          if (state.savedLadder && window.parent && window.parent !== window) {
+            try {
+              window.parent.postMessage({ type: 'OST_LADDER_SAVE', ladder: state.savedLadder }, window.location.origin);
+            } catch (e) {}
+          }
+        }
+        if (typeof event.data.legendUnlocked === 'boolean') {
+          if (state.isSignedIn) {
+            state.legendUnlocked = event.data.legendUnlocked;
+          } else {
+            let localUnlocked = false;
+            try {
+              localUnlocked = localStorage.getItem('nba_jam_legend_unlocked_v1') === '1';
+            } catch (e) {}
+            state.legendUnlocked = Boolean(
+              event.data.legendUnlocked ||
+              localUnlocked ||
+              (state.savedLadder && state.savedLadder.completed && state.savedLadder.difficulty === 'legend')
+            );
+          }
+        }
+        enforceTeamSelectionLock();
+        if (!document.getElementById('teamSelectModal').classList.contains('hidden')) {
+          renderTeamSelectGrid();
+        }
+        refreshMenuUI();
+        return;
+      }
+      if (event.data.type === 'OST_LADDER_LOAD_RESULT') {
+        state.isSignedIn = Boolean(event.data.isSignedIn);
+        if (event.data.cancelled) {
+          setLadderLoadStatus('Sign-in cancelled — click Load Saved anytime.', 'amber');
+          return;
+        }
+        const incoming = sanitizeLocalLadder(event.data.ladder);
+        if (event.data.found && incoming) {
+          state.savedLadder = incoming;
+          try {
+            localStorage.setItem('nba_jam_ladder_save_v1', JSON.stringify(incoming));
+          } catch (e) {}
+          if (incoming.completed && incoming.difficulty === 'legend') {
+            state.legendUnlocked = true;
+          }
+          enforceTeamSelectionLock();
+          refreshMenuUI();
+          setLadderLoadStatus(
+            incoming.completed
+              ? 'Loaded completed Champion ladder run!'
+              : `Loaded Game ${incoming.currentIndex + 1}/10 saved ladder!`,
+            'emerald'
+          );
+        } else {
+          refreshMenuUI();
+          setLadderLoadStatus(
+            state.isSignedIn
+              ? 'No saved ladder found on your Google account.'
+              : 'No saved ladder found.',
+            'rose'
+          );
+        }
       }
     });
 
@@ -3633,6 +4609,11 @@
       refreshMenuUI();
       updateTouchControlsVisibility();
       resizeCanvas();
+      try {
+        if (window.parent && window.parent !== window) {
+          window.parent.postMessage({ type: 'OST_REQUEST_LADDER_SYNC' }, window.location.origin);
+        }
+      } catch (e) {}
       requestAnimationFrame(gameLoop);
     };
   </script>

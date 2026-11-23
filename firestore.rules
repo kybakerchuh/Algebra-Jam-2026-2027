@@ -39,11 +39,13 @@ service cloud.firestore {
       return topics is map &&
         topics.keys().hasAll([
           'LAZY_WAY', 'DATA_ANALYSIS', 'POLYNOMIALS', 'FUNCTIONS', 'QUADRATICS',
-          'EXPONENTIALS', 'LINEAR_1', 'LINEAR_2', 'SYSTEMS', 'EXPR_EQ_INEQ'
+          'EXPONENTIALS', 'LINEAR_1', 'LINEAR_2', 'SYSTEMS', 'EXPR_EQ_INEQ',
+          'SIMPLIFYING_EXPR'
         ]) &&
         topics.keys().hasOnly([
           'LAZY_WAY', 'DATA_ANALYSIS', 'POLYNOMIALS', 'FUNCTIONS', 'QUADRATICS',
-          'EXPONENTIALS', 'LINEAR_1', 'LINEAR_2', 'SYSTEMS', 'EXPR_EQ_INEQ'
+          'EXPONENTIALS', 'LINEAR_1', 'LINEAR_2', 'SYSTEMS', 'EXPR_EQ_INEQ',
+          'SIMPLIFYING_EXPR'
         ]) &&
         isValidTopicCount(topics.LAZY_WAY) &&
         isValidTopicCount(topics.DATA_ANALYSIS) &&
@@ -54,7 +56,8 @@ service cloud.firestore {
         isValidTopicCount(topics.LINEAR_1) &&
         isValidTopicCount(topics.LINEAR_2) &&
         isValidTopicCount(topics.SYSTEMS) &&
-        isValidTopicCount(topics.EXPR_EQ_INEQ);
+        isValidTopicCount(topics.EXPR_EQ_INEQ) &&
+        isValidTopicCount(topics.SIMPLIFYING_EXPR);
     }
 
     function isValidStudentProgress(data) {
@@ -62,7 +65,7 @@ service cloud.firestore {
           'uid', 'displayName', 'lifetimeCorrect', 'lifetimeWrong', 'topics', 'createdAt', 'updatedAt'
         ]) &&
         data.keys().hasOnly([
-          'uid', 'displayName', 'lifetimeCorrect', 'lifetimeWrong', 'topics', 'createdAt', 'updatedAt'
+          'uid', 'displayName', 'lifetimeCorrect', 'lifetimeWrong', 'topics', 'legendUnlocked', 'createdAt', 'updatedAt'
         ]) &&
         data.uid is string && data.uid.size() >= 1 && data.uid.size() <= 128 &&
         data.uid.matches('^[a-zA-Z0-9_\\-]+$') &&
@@ -71,6 +74,84 @@ service cloud.firestore {
         data.lifetimeCorrect is int && data.lifetimeCorrect >= 0 && data.lifetimeCorrect <= 10000000 &&
         data.lifetimeWrong is int && data.lifetimeWrong >= 0 && data.lifetimeWrong <= 10000000 &&
         isValidTopicsMap(data.topics) &&
+        (!('legendUnlocked' in data) || data.legendUnlocked is bool) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidTeamCode(code) {
+      return code is string && code.size() >= 2 && code.size() <= 8 && code.matches('^[A-Z0-9]+$');
+    }
+
+    function isValidMidMatch(m) {
+      return m is map &&
+        m.keys().hasAll([
+          'active', 'quarter', 'clock', 'mathTimer', 'playerScore', 'cpuScore',
+          'playerTurbo', 'cpuTurbo', 'playerStreak', 'cpuStreak',
+          'dunksCount', 'blocksCount', 'mathCorrect', 'mathTotal',
+          'p0Foul', 'p1Foul', 'p2Foul', 'p3Foul'
+        ]) &&
+        m.keys().hasOnly([
+          'active', 'quarter', 'clock', 'mathTimer', 'playerScore', 'cpuScore',
+          'playerTurbo', 'cpuTurbo', 'playerStreak', 'cpuStreak',
+          'dunksCount', 'blocksCount', 'mathCorrect', 'mathTotal',
+          'p0Foul', 'p1Foul', 'p2Foul', 'p3Foul'
+        ]) &&
+        m.active is bool &&
+        m.quarter is int && m.quarter >= 1 && m.quarter <= 20 &&
+        (m.clock is int || m.clock is float) && m.clock >= 0 && m.clock <= 600 &&
+        (m.mathTimer is int || m.mathTimer is float) && m.mathTimer >= 0 && m.mathTimer <= 120 &&
+        m.playerScore is int && m.playerScore >= 0 && m.playerScore <= 999 &&
+        m.cpuScore is int && m.cpuScore >= 0 && m.cpuScore <= 999 &&
+        (m.playerTurbo is int || m.playerTurbo is float) && m.playerTurbo >= 0 && m.playerTurbo <= 100 &&
+        (m.cpuTurbo is int || m.cpuTurbo is float) && m.cpuTurbo >= 0 && m.cpuTurbo <= 100 &&
+        m.playerStreak is int && m.playerStreak >= 0 && m.playerStreak <= 999 &&
+        m.cpuStreak is int && m.cpuStreak >= 0 && m.cpuStreak <= 999 &&
+        m.dunksCount is int && m.dunksCount >= 0 && m.dunksCount <= 999 &&
+        m.blocksCount is int && m.blocksCount >= 0 && m.blocksCount <= 999 &&
+        m.mathCorrect is int && m.mathCorrect >= 0 && m.mathCorrect <= 999 &&
+        m.mathTotal is int && m.mathTotal >= 0 && m.mathTotal <= 999 &&
+        m.p0Foul is int && m.p0Foul >= 0 && m.p0Foul <= 4 &&
+        m.p1Foul is int && m.p1Foul >= 0 && m.p1Foul <= 4 &&
+        m.p2Foul is int && m.p2Foul >= 0 && m.p2Foul <= 4 &&
+        m.p3Foul is int && m.p3Foul >= 0 && m.p3Foul <= 4;
+    }
+
+    function isValidLadderSave(data) {
+      return data.keys().hasAll([
+          'uid', 'difficulty', 'playerTeamId', 'ostTopic', 'teams',
+          'currentIndex', 'wins', 'losses', 'completed', 'midMatch',
+          'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'uid', 'difficulty', 'playerTeamId', 'ostTopic', 'teams',
+          'currentIndex', 'wins', 'losses', 'completed', 'midMatch',
+          'createdAt', 'updatedAt'
+        ]) &&
+        data.uid is string && data.uid.size() >= 1 && data.uid.size() <= 128 &&
+        data.uid.matches('^[a-zA-Z0-9_\\-]+$') &&
+        data.uid == request.auth.uid &&
+        data.difficulty is string && data.difficulty in ['rookie', 'allstar', 'legend'] &&
+        isValidTeamCode(data.playerTeamId) &&
+        data.ostTopic is string && data.ostTopic.size() >= 1 && data.ostTopic.size() <= 32 &&
+        data.ostTopic.matches('^[A-Z0-9_]+$') &&
+        data.teams is list && data.teams.size() == 10 &&
+        isValidTeamCode(data.teams[0]) &&
+        isValidTeamCode(data.teams[1]) &&
+        isValidTeamCode(data.teams[2]) &&
+        isValidTeamCode(data.teams[3]) &&
+        isValidTeamCode(data.teams[4]) &&
+        isValidTeamCode(data.teams[5]) &&
+        isValidTeamCode(data.teams[6]) &&
+        isValidTeamCode(data.teams[7]) &&
+        isValidTeamCode(data.teams[8]) &&
+        isValidTeamCode(data.teams[9]) &&
+        (data.difficulty != 'legend' || (data.teams[8] == 'HTL' && data.teams[9] == 'ALG')) &&
+        data.currentIndex is int && data.currentIndex >= 0 && data.currentIndex <= 9 &&
+        data.wins is int && data.wins >= 0 && data.wins <= 10 &&
+        data.losses is int && data.losses >= 0 && data.losses <= 1000 &&
+        data.completed is bool &&
+        isValidMidMatch(data.midMatch) &&
         data.createdAt is timestamp &&
         data.updatedAt is timestamp;
     }
@@ -90,16 +171,43 @@ service cloud.firestore {
         isValidStudentProgress(incoming()) &&
         (
           incoming().diff(existing()).affectedKeys().hasOnly([
-            'displayName', 'lifetimeCorrect', 'lifetimeWrong', 'topics', 'updatedAt'
+            'displayName', 'lifetimeCorrect', 'lifetimeWrong', 'topics', 'legendUnlocked', 'updatedAt'
           ]) &&
           incoming().uid == existing().uid &&
           incoming().createdAt == existing().createdAt &&
           incoming().updatedAt == request.time &&
           incoming().lifetimeCorrect >= existing().lifetimeCorrect &&
-          incoming().lifetimeWrong >= existing().lifetimeWrong
+          incoming().lifetimeWrong >= existing().lifetimeWrong &&
+          (!('legendUnlocked' in existing()) || existing().legendUnlocked == false || (('legendUnlocked' in incoming()) && incoming().legendUnlocked == true))
         );
 
       allow delete: if false;
+    }
+
+    match /ladderSaves/{userId} {
+      allow get: if isValidId(userId) && isOwner(userId);
+      allow list: if false;
+
+      allow create: if isValidId(userId) &&
+        isOwner(userId) &&
+        isValidLadderSave(incoming()) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+
+      allow update: if isValidId(userId) &&
+        isOwner(userId) &&
+        isValidLadderSave(incoming()) &&
+        (
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'difficulty', 'playerTeamId', 'ostTopic', 'teams',
+            'currentIndex', 'wins', 'losses', 'completed', 'midMatch', 'updatedAt'
+          ]) &&
+          incoming().uid == existing().uid &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time
+        );
+
+      allow delete: if isValidId(userId) && isOwner(userId);
     }
   }
 }

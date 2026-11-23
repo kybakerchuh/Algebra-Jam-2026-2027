@@ -7,6 +7,7 @@ import {
   type User,
 } from 'firebase/auth';
 import {
+  deleteDoc,
   doc,
   getDoc,
   getDocFromServer,
@@ -18,9 +19,11 @@ import {
 import firebaseConfig from '../firebase-applet-config.json';
 import {
   createEmptyTopicMap,
-  OST_TOPIC_IDS,
+  type LadderSaveData,
   type LifetimeProgressView,
+  OST_TOPIC_IDS,
   type OstTopicId,
+  sanitizeLadderSave,
   sanitizeTopicMap,
 } from './topics';
 
@@ -115,6 +118,7 @@ export function parseLifetimeDoc(data: unknown): LifetimeProgressView {
       lifetimeCorrect: 0,
       lifetimeWrong: 0,
       topics: createEmptyTopicMap(),
+      legendUnlocked: false,
     };
   }
   const rec = data as Record<string, unknown>;
@@ -132,6 +136,7 @@ export function parseLifetimeDoc(data: unknown): LifetimeProgressView {
     lifetimeCorrect,
     lifetimeWrong,
     topics,
+    legendUnlocked: Boolean(rec.legendUnlocked),
   };
 }
 
@@ -147,6 +152,7 @@ export async function ensureStudentProgressDoc(user: User): Promise<void> {
         lifetimeCorrect: 0,
         lifetimeWrong: 0,
         topics: createEmptyTopicMap(),
+        legendUnlocked: false,
         createdAt: serverTimestamp(),
         updatedAt: serverTimestamp(),
       });
@@ -181,6 +187,7 @@ export async function recordAnswerInFirestore(
           lifetimeCorrect: isCorrect ? 1 : 0,
           lifetimeWrong: isCorrect ? 0 : 1,
           topics,
+          legendUnlocked: false,
           createdAt: serverTimestamp(),
           updatedAt: serverTimestamp(),
         });
@@ -203,6 +210,7 @@ export async function recordAnswerInFirestore(
         lifetimeCorrect: nextCorrect,
         lifetimeWrong: nextWrong,
         topics: nextTopics,
+        legendUnlocked: current.legendUnlocked,
         updatedAt: serverTimestamp(),
       });
     });
@@ -210,3 +218,96 @@ export async function recordAnswerInFirestore(
     handleFirestoreError(error, OperationType.WRITE, path);
   }
 }
+
+export async function unlockLegendTeamsInFirestore(user: User): Promise<void> {
+  const path = `studentProgress/${user.uid}`;
+  const docRef = doc(db, 'studentProgress', user.uid);
+  const safeName = sanitizeDisplayName(user);
+
+  try {
+    await runTransaction(db, async (tx) => {
+      const snap = await tx.get(docRef);
+      if (!snap.exists()) {
+        tx.set(docRef, {
+          uid: user.uid,
+          displayName: safeName,
+          lifetimeCorrect: 0,
+          lifetimeWrong: 0,
+          topics: createEmptyTopicMap(),
+          legendUnlocked: true,
+          createdAt: serverTimestamp(),
+          updatedAt: serverTimestamp(),
+        });
+        return;
+      }
+      const current = parseLifetimeDoc(snap.data());
+      if (current.legendUnlocked) return;
+      tx.update(docRef, {
+        displayName: safeName,
+        topics: sanitizeTopicMap(current.topics),
+        legendUnlocked: true,
+        updatedAt: serverTimestamp(),
+      });
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.WRITE, path);
+  }
+}
+
+export function parseLadderSaveDoc(data: unknown): LadderSaveData | null {
+  return sanitizeLadderSave(data);
+}
+
+export async function saveLadderInFirestore(
+  user: User,
+  rawLadder: LadderSaveData
+): Promise<void> {
+  const clean = sanitizeLadderSave(rawLadder);
+  if (!clean) return;
+  const path = `ladderSaves/${user.uid}`;
+  const docRef = doc(db, 'ladderSaves', user.uid);
+
+  try {
+    await runTransaction(db, async (tx) => {
+      const snap = await tx.get(docRef);
+      if (!snap.exists()) {
+        tx.set(docRef, {
+          uid: user.uid,
+          ...clean,
+          createdAt: serverTimestamp(),
+          updatedAt: serverTimestamp(),
+        });
+        return;
+      }
+      tx.update(docRef, {
+        ...clean,
+        updatedAt: serverTimestamp(),
+      });
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.WRITE, path);
+  }
+}
+
+export async function fetchLadderFromFirestore(user: User): Promise<LadderSaveData | null> {
+  const path = `ladderSaves/${user.uid}`;
+  const docRef = doc(db, 'ladderSaves', user.uid);
+  try {
+    const snap = await getDocFromServer(docRef);
+    if (!snap.exists()) return null;
+    return parseLadderSaveDoc(snap.data());
+  } catch (error) {
+    handleFirestoreError(error, OperationType.GET, path);
+  }
+}
+
+export async function clearLadderInFirestore(user: User): Promise<void> {
+  const path = `ladderSaves/${user.uid}`;
+  const docRef = doc(db, 'ladderSaves', user.uid);
+  try {
+    await deleteDoc(docRef);
+  } catch (error) {
+    handleFirestoreError(error, OperationType.DELETE, path);
+  }
+}
+

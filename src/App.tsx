@@ -11,34 +11,44 @@ import { ErrorBoundary } from './components/ErrorBoundary';
 import { StatsDrawerModal } from './components/StatsDrawerModal';
 import {
   auth,
+  clearLadderInFirestore,
   db,
   ensureStudentProgressDoc,
+  fetchLadderFromFirestore,
   handleFirestoreError,
   OperationType,
+  parseLadderSaveDoc,
   parseLifetimeDoc,
   recordAnswerInFirestore,
+  saveLadderInFirestore,
   signInWithGoogle,
   signOutStudent,
+  unlockLegendTeamsInFirestore,
 } from './firebase';
 import {
   calcAccuracy,
   createEmptySessionStats,
   createEmptyTopicMap,
   isValidOstTopicId,
-  OST_TOPICS,
-  sanitizeTopicMap,
+  type LadderSaveData,
   type LifetimeProgressView,
+  OST_TOPICS,
   type OstTopicId,
+  sanitizeLadderSave,
+  sanitizeTopicMap,
   type SessionStatsState,
 } from './topics';
 
 const GUEST_STORAGE_KEY = 'nba_jam_guest_ost_stats_v1';
+const GUEST_LADDER_STORAGE_KEY = 'nba_jam_ladder_save_v1';
+const GUEST_LEGEND_UNLOCK_KEY = 'nba_jam_legend_unlocked_v1';
 
 function createEmptyLifetime(): LifetimeProgressView {
   return {
     lifetimeCorrect: 0,
     lifetimeWrong: 0,
     topics: createEmptyTopicMap(),
+    legendUnlocked: false,
   };
 }
 
@@ -57,6 +67,44 @@ function saveGuestLifetime(stats: LifetimeProgressView): void {
     localStorage.setItem(GUEST_STORAGE_KEY, JSON.stringify(stats));
   } catch {
     // Ignore storage quota errors in guest mode
+  }
+}
+
+function loadGuestLadder(): LadderSaveData | null {
+  try {
+    const raw = localStorage.getItem(GUEST_LADDER_STORAGE_KEY);
+    if (!raw) return null;
+    return sanitizeLadderSave(JSON.parse(raw));
+  } catch {
+    return null;
+  }
+}
+
+function saveGuestLadder(ladder: LadderSaveData | null): void {
+  try {
+    if (!ladder) {
+      localStorage.removeItem(GUEST_LADDER_STORAGE_KEY);
+    } else {
+      localStorage.setItem(GUEST_LADDER_STORAGE_KEY, JSON.stringify(ladder));
+    }
+  } catch {
+    // Ignore storage quota errors
+  }
+}
+
+function loadGuestLegendUnlocked(): boolean {
+  try {
+    return localStorage.getItem(GUEST_LEGEND_UNLOCK_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
+
+function saveGuestLegendUnlocked(unlocked: boolean): void {
+  try {
+    localStorage.setItem(GUEST_LEGEND_UNLOCK_KEY, unlocked ? '1' : '0');
+  } catch {
+    // Ignore storage quota errors
   }
 }
 
@@ -117,6 +165,10 @@ function StudentTrackerShell() {
   const [statsModalOpen, setStatsModalOpen] = useState(false);
   const [isMobileDevice, setIsMobileDevice] = useState<boolean>(detectMobileOrTabletClient);
   const [isFullscreen, setIsFullscreen] = useState(false);
+  const [cloudLadder, setCloudLadder] = useState<LadderSaveData | null>(null);
+  const [guestLadder, setGuestLadder] = useState<LadderSaveData | null>(loadGuestLadder);
+  const [cloudLadderLoaded, setCloudLadderLoaded] = useState(false);
+  const [guestLegendUnlocked, setGuestLegendUnlocked] = useState<boolean>(loadGuestLegendUnlocked);
 
   if (syncError) {
     throw syncError;
@@ -184,6 +236,80 @@ function StudentTrackerShell() {
     }, 30);
   }, []);
 
+  const pushLadderToIframe = useCallback(
+    (ladderData: LadderSaveData | null, signedInFlag: boolean, unlockedFlag: boolean) => {
+      try {
+        iframeRef.current?.contentWindow?.postMessage(
+          {
+            type: 'OST_LADDER_SYNC',
+            ladder: ladderData,
+            isSignedIn: signedInFlag,
+            legendUnlocked: unlockedFlag,
+          },
+          window.location.origin
+        );
+      } catch {
+        // Iframe not ready yet; OST_REQUEST_LADDER_SYNC / onLoad will resync
+      }
+    },
+    []
+  );
+
+  const postLadderLoadResult = useCallback(
+    (found: boolean, ladderData: LadderSaveData | null, signedInFlag: boolean, cancelled = false) => {
+      try {
+        iframeRef.current?.contentWindow?.postMessage(
+          {
+            type: 'OST_LADDER_LOAD_RESULT',
+            found,
+            ladder: ladderData,
+            isSignedIn: signedInFlag,
+            cancelled,
+          },
+          window.location.origin
+        );
+      } catch {
+        // Ignore if iframe is not mounted
+      }
+    },
+    []
+  );
+
+  const handleSignIn = useCallback(async (): Promise<User | null> => {
+    if (signingIn) return null;
+    setSigningIn(true);
+    setAuthNotice(null);
+    try {
+      const cred = await signInWithGoogle();
+      return cred.user;
+    } catch (err: unknown) {
+      const code =
+        err && typeof err === 'object' && 'code' in err ? String((err as { code?: unknown }).code) : '';
+      if (code === 'auth/popup-closed-by-user' || code === 'auth/cancelled-popup-request') {
+        setAuthNotice(null);
+      } else if (code === 'auth/popup-blocked') {
+        setAuthNotice('Popup was blocked by browser — allow popups for this site to sign in with Google.');
+      } else if (code === 'auth/unauthorized-domain') {
+        setAuthNotice(
+          `Add "${window.location.hostname}" to Firebase Console → Authentication → Settings → Authorized domains.`
+        );
+      } else {
+        setAuthNotice('Google Sign-In could not complete. Please try again.');
+      }
+      return null;
+    } finally {
+      setSigningIn(false);
+      returnFocusToGame();
+    }
+  }, [signingIn, returnFocusToGame]);
+
+  const cloudEffectiveUnlocked = Boolean(
+    cloudLifetime.legendUnlocked || (cloudLadder?.completed && cloudLadder?.difficulty === 'legend')
+  );
+  const guestEffectiveUnlocked = Boolean(
+    guestLegendUnlocked || (guestLadder?.completed && guestLadder?.difficulty === 'legend')
+  );
+
   // Auth listener
   useEffect(() => {
     const unsubscribe = onAuthStateChanged(auth, (nextUser) => {
@@ -191,25 +317,40 @@ function StudentTrackerShell() {
       setAuthReady(true);
       if (!nextUser) {
         setCloudLifetime(createEmptyLifetime());
+        setCloudLadder(null);
+        setCloudLadderLoaded(false);
+        const gLadder = loadGuestLadder();
+        const gUnlocked = Boolean(
+          loadGuestLegendUnlocked() || (gLadder?.completed && gLadder?.difficulty === 'legend')
+        );
+        pushLadderToIframe(gLadder, false, gUnlocked);
       } else {
         setAuthNotice(null);
       }
     });
     return () => unsubscribe();
-  }, []);
+  }, [pushLadderToIframe]);
 
-  // Firestore real-time listener (only when authenticated)
+  // Keep iframe synchronized whenever signed-in unlock state changes
+  useEffect(() => {
+    if (!authReady || !user || !cloudLadderLoaded) return;
+    pushLadderToIframe(cloudLadder, true, cloudEffectiveUnlocked);
+  }, [authReady, user, cloudLadderLoaded, cloudLadder, cloudEffectiveUnlocked, pushLadderToIframe]);
+
+  // Firestore real-time listeners (only when authenticated)
   useEffect(() => {
     if (!authReady || !user) return;
-    const path = `studentProgress/${user.uid}`;
-    const docRef = doc(db, 'studentProgress', user.uid);
+    const progressPath = `studentProgress/${user.uid}`;
+    const progressDocRef = doc(db, 'studentProgress', user.uid);
+    const ladderPath = `ladderSaves/${user.uid}`;
+    const ladderDocRef = doc(db, 'ladderSaves', user.uid);
 
     void ensureStudentProgressDoc(user).catch((err) => {
       setSyncError(err instanceof Error ? err : new Error(String(err)));
     });
 
-    const unsubscribe = onSnapshot(
-      docRef,
+    const unsubProgress = onSnapshot(
+      progressDocRef,
       (snap) => {
         if (snap.exists()) {
           setCloudLifetime(parseLifetimeDoc(snap.data()));
@@ -219,14 +360,33 @@ function StudentTrackerShell() {
       },
       (error) => {
         try {
-          handleFirestoreError(error, OperationType.GET, path);
+          handleFirestoreError(error, OperationType.GET, progressPath);
         } catch (wrapped) {
           setSyncError(wrapped instanceof Error ? wrapped : new Error(String(wrapped)));
         }
       }
     );
 
-    return () => unsubscribe();
+    const unsubLadder = onSnapshot(
+      ladderDocRef,
+      (snap) => {
+        const parsed = snap.exists() ? parseLadderSaveDoc(snap.data()) : null;
+        setCloudLadder(parsed);
+        setCloudLadderLoaded(true);
+      },
+      (error) => {
+        try {
+          handleFirestoreError(error, OperationType.GET, ladderPath);
+        } catch (wrapped) {
+          setSyncError(wrapped instanceof Error ? wrapped : new Error(String(wrapped)));
+        }
+      }
+    );
+
+    return () => {
+      unsubProgress();
+      unsubLadder();
+    };
   }, [authReady, user]);
 
   // Listen to OST events posted from the game iframe
@@ -238,6 +398,122 @@ function StudentTrackerShell() {
 
       if (data.type === 'OST_TOPIC_CHANGED' && typeof data.topicId === 'string') {
         setActiveTopicId(data.topicId);
+        return;
+      }
+
+      if (data.type === 'OST_REQUEST_LADDER_SYNC') {
+        if (user) {
+          if (cloudLadderLoaded) {
+            pushLadderToIframe(cloudLadder, true, cloudEffectiveUnlocked);
+          }
+        } else {
+          pushLadderToIframe(guestLadder, false, guestEffectiveUnlocked);
+        }
+        return;
+      }
+
+      if (data.type === 'OST_FETCH_LADDER_NOW') {
+        if (user) {
+          const activeUser = user;
+          void fetchLadderFromFirestore(activeUser)
+            .then((fetched) => {
+              setCloudLadder(fetched);
+              setCloudLadderLoaded(true);
+              if (fetched) {
+                pushLadderToIframe(
+                  fetched,
+                  true,
+                  Boolean(cloudEffectiveUnlocked || (fetched.completed && fetched.difficulty === 'legend'))
+                );
+              }
+              postLadderLoadResult(Boolean(fetched), fetched, true);
+            })
+            .catch((err) => {
+              setSyncError(err instanceof Error ? err : new Error(String(err)));
+            });
+        } else {
+          const gLadder = loadGuestLadder();
+          setGuestLadder(gLadder);
+          postLadderLoadResult(Boolean(gLadder), gLadder, false);
+        }
+        return;
+      }
+
+      if (data.type === 'OST_SIGNIN_AND_LOAD_LADDER') {
+        void handleSignIn().then((signedInUser) => {
+          if (!signedInUser) {
+            postLadderLoadResult(false, null, false, true);
+            return;
+          }
+          void fetchLadderFromFirestore(signedInUser)
+            .then((fetched) => {
+              setCloudLadder(fetched);
+              setCloudLadderLoaded(true);
+              if (fetched) {
+                pushLadderToIframe(
+                  fetched,
+                  true,
+                  Boolean(fetched.completed && fetched.difficulty === 'legend')
+                );
+              }
+              postLadderLoadResult(Boolean(fetched), fetched, true);
+            })
+            .catch((err) => {
+              setSyncError(err instanceof Error ? err : new Error(String(err)));
+            });
+        });
+        return;
+      }
+
+      if (data.type === 'OST_LEGEND_UNLOCKED') {
+        if (user) {
+          setCloudLifetime((prev) => ({ ...prev, legendUnlocked: true }));
+          const activeUser = user;
+          writeQueueRef.current = writeQueueRef.current
+            .then(() => unlockLegendTeamsInFirestore(activeUser))
+            .catch((err) => {
+              setSyncError(err instanceof Error ? err : new Error(String(err)));
+            });
+        } else {
+          setGuestLegendUnlocked(true);
+          saveGuestLegendUnlocked(true);
+        }
+        return;
+      }
+
+      if (data.type === 'OST_LADDER_SAVE') {
+        const cleanLadder = sanitizeLadderSave(data.ladder);
+        if (!cleanLadder) return;
+        if (user) {
+          setCloudLadder(cleanLadder);
+          setCloudLadderLoaded(true);
+          const activeUser = user;
+          writeQueueRef.current = writeQueueRef.current
+            .then(() => saveLadderInFirestore(activeUser, cleanLadder))
+            .catch((err) => {
+              setSyncError(err instanceof Error ? err : new Error(String(err)));
+            });
+        } else {
+          setGuestLadder(cleanLadder);
+          saveGuestLadder(cleanLadder);
+        }
+        return;
+      }
+
+      if (data.type === 'OST_LADDER_CLEAR') {
+        if (user) {
+          setCloudLadder(null);
+          setCloudLadderLoaded(true);
+          const activeUser = user;
+          writeQueueRef.current = writeQueueRef.current
+            .then(() => clearLadderInFirestore(activeUser))
+            .catch((err) => {
+              setSyncError(err instanceof Error ? err : new Error(String(err)));
+            });
+        } else {
+          setGuestLadder(null);
+          saveGuestLadder(null);
+        }
         return;
       }
 
@@ -271,6 +547,7 @@ function StudentTrackerShell() {
               nextTopics[topicId].wrong += 1;
             }
             return {
+              ...prev,
               lifetimeCorrect: prev.lifetimeCorrect + (isCorrect ? 1 : 0),
               lifetimeWrong: prev.lifetimeWrong + (isCorrect ? 0 : 1),
               topics: nextTopics,
@@ -292,6 +569,7 @@ function StudentTrackerShell() {
               nextTopics[topicId].wrong += 1;
             }
             const updated: LifetimeProgressView = {
+              ...prev,
               lifetimeCorrect: prev.lifetimeCorrect + (isCorrect ? 1 : 0),
               lifetimeWrong: prev.lifetimeWrong + (isCorrect ? 0 : 1),
               topics: nextTopics,
@@ -305,7 +583,17 @@ function StudentTrackerShell() {
 
     window.addEventListener('message', handleMessage);
     return () => window.removeEventListener('message', handleMessage);
-  }, [user]);
+  }, [
+    user,
+    cloudLadder,
+    cloudLadderLoaded,
+    guestLadder,
+    cloudEffectiveUnlocked,
+    guestEffectiveUnlocked,
+    pushLadderToIframe,
+    postLadderLoadResult,
+    handleSignIn,
+  ]);
 
   const displayedLifetime = user ? cloudLifetime : guestLifetime;
   const lifetimeAcc = useMemo(
@@ -322,32 +610,6 @@ function StudentTrackerShell() {
     if (!isValidOstTopicId(activeTopicId)) return null;
     return displayedLifetime.topics[activeTopicId as OstTopicId];
   }, [activeTopicId, displayedLifetime.topics]);
-
-  const handleSignIn = async () => {
-    if (signingIn) return;
-    setSigningIn(true);
-    setAuthNotice(null);
-    try {
-      await signInWithGoogle();
-    } catch (err: unknown) {
-      const code =
-        err && typeof err === 'object' && 'code' in err ? String((err as { code?: unknown }).code) : '';
-      if (code === 'auth/popup-closed-by-user' || code === 'auth/cancelled-popup-request') {
-        setAuthNotice(null);
-      } else if (code === 'auth/popup-blocked') {
-        setAuthNotice('Popup was blocked by browser — allow popups for this site to sign in with Google.');
-      } else if (code === 'auth/unauthorized-domain') {
-        setAuthNotice(
-          `Add "${window.location.hostname}" to Firebase Console → Authentication → Settings → Authorized domains.`
-        );
-      } else {
-        setAuthNotice('Google Sign-In could not complete. Please try again.');
-      }
-    } finally {
-      setSigningIn(false);
-      returnFocusToGame();
-    }
-  };
 
   const handleSignOut = async () => {
     try {
@@ -482,7 +744,7 @@ function StudentTrackerShell() {
               type="button"
               onClick={openStatsModal}
               className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[#0d1424] hover:bg-slate-800 border border-emerald-500/40 text-[11px] font-bold cursor-pointer transition shrink-0 tabular-nums"
-              title="Lifetime stats across all 10 topics"
+              title="Lifetime stats across all 11 topics"
             >
               <span className="text-emerald-300 uppercase text-[10px]">
                 {user ? 'Lifetime' : 'Guest'}
@@ -500,7 +762,7 @@ function StudentTrackerShell() {
               )}
             </button>
 
-            {/* Open Full 10-Topic Breakdown Modal */}
+            {/* Open Full 11-Topic Breakdown Modal */}
             <button
               type="button"
               onClick={openStatsModal}
@@ -551,7 +813,14 @@ function StudentTrackerShell() {
         ref={iframeRef}
         title="NBA Jam: On Fire Edition (2026-27 Season)"
         src="./heights-jam.html"
-        onLoad={() => iframeRef.current?.contentWindow?.focus()}
+        onLoad={() => {
+          iframeRef.current?.contentWindow?.focus();
+          if (user) {
+            if (cloudLadderLoaded) pushLadderToIframe(cloudLadder, true, cloudEffectiveUnlocked);
+          } else {
+            pushLadderToIframe(guestLadder, false, guestEffectiveUnlocked);
+          }
+        }}
         className="w-full flex-1 min-h-0 border-0 block bg-[#080c14]"
       />
 

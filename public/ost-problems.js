@@ -1,5 +1,5 @@
 // =============================================================================
-// ALGEBRA 1 OST PLAYBOOK — 300 QUESTIONS ACROSS 10 PLAYBOOK TOPICS (30 EACH)
+// ALGEBRA 1 OST PLAYBOOK — 330 QUESTIONS ACROSS 11 PLAYBOOK TOPICS (30 EACH)
 // Math notation uses [[...]] delimiters with \\frac{num}{den} and ^{exp}
 // =============================================================================
 
@@ -69,10 +69,17 @@ window.OST_TOPICS = [
   },
   {
     id: 'EXPR_EQ_INEQ',
-    title: 'Expressions, Equations, and Inequalities',
+    title: 'Equations and Inequalities',
     shortTitle: 'Equations',
-    subtitle: 'Simplifying, Multi-Step Equations & Spot-the-Error',
+    subtitle: 'Multi-Step Equations, Inequalities, Literal Equations & Spot-the-Error',
     badgeColor: '#14b8a6'
+  },
+  {
+    id: 'SIMPLIFYING_EXPR',
+    title: 'Simplifying Expressions',
+    shortTitle: 'Expressions',
+    subtitle: 'Distributive Property, Combining Like Terms, Negatives, Fractions & Exponents',
+    badgeColor: '#eab308'
   }
 ];
 
@@ -2316,14 +2323,14 @@ window.OST_PROBLEMS = [
   },
 
   // ===========================================================================
-  // 10. EXPRESSIONS, EQUATIONS, AND INEQUALITIES (30 QUESTIONS)
+  // 10. EQUATIONS AND INEQUALITIES (30 QUESTIONS)
   // ===========================================================================
   {
     id: 'EE01', topic: 'EXPR_EQ_INEQ',
-    prompt: 'Simplify the expression: [[2(x + 3) + 4x - 5]]',
-    choices: ['[[6x + 1]]', '[[6x - 2]]', '[[5x + 1]]', '[[6x + 11]]'],
+    prompt: 'Solve for [[x]]: [[2(x + 3) + 4x - 5 = 13]]',
+    choices: ['[[x = 2]]', '[[x = 3]]', '[[x = 4]]', '[[x = -2]]'],
     correctIndex: 0,
-    explanation: 'Distribute 2: 2x + 6 + 4x − 5 = 6x + 1.'
+    explanation: '2x + 6 + 4x − 5 = 13 → 6x + 1 = 13 → 6x = 12 → x = 2.'
   },
   {
     id: 'EE02', topic: 'EXPR_EQ_INEQ',
@@ -2449,10 +2456,10 @@ window.OST_PROBLEMS = [
   },
   {
     id: 'EE14', topic: 'EXPR_EQ_INEQ',
-    prompt: 'Simplify completely: [[-3(2x - 5) + 4(x + 2)]]',
-    choices: ['[[-2x + 23]]', '[[-2x - 7]]', '[[-2x + 7]]', '[[-10x + 23]]'],
+    prompt: 'Solve the inequality: [[-3(2x - 5) + 4(x + 2) > 15]]',
+    choices: ['[[x < 4]]', '[[x > 4]]', '[[x < -4]]', '[[x > -4]]'],
     correctIndex: 0,
-    explanation: '−6x + 15 + 4x + 8 = −2x + 23.'
+    explanation: '−6x + 15 + 4x + 8 > 15 → −2x + 23 > 15 → −2x > −8 → divide by −2 and flip → x < 4.'
   },
   {
     id: 'EE15', topic: 'EXPR_EQ_INEQ',
@@ -2505,10 +2512,10 @@ window.OST_PROBLEMS = [
   },
   {
     id: 'EE22', topic: 'EXPR_EQ_INEQ',
-    prompt: 'Simplify: [[7 - 2(3x - 4) + x]]',
-    choices: ['[[-5x + 15]]', '[[-5x - 1]]', '[[-6x + 15]]', '[[5x + 15]]'],
+    prompt: 'Solve for [[x]]: [[7 - 2(3x - 4) + x = -10]]',
+    choices: ['[[x = 5]]', '[[x = -5]]', '[[x = 1]]', '[[x = 3]]'],
     correctIndex: 0,
-    explanation: '7 − 6x + 8 + x = −5x + 15.'
+    explanation: '7 − 6x + 8 + x = −10 → −5x + 15 = −10 → −5x = −25 → x = 5.'
   },
   {
     id: 'EE23', topic: 'EXPR_EQ_INEQ',
@@ -2565,5 +2572,242 @@ window.OST_PROBLEMS = [
     choices: ['[[x = 9]]', '[[x = 6]]', '[[x = 2]]', '[[x = 18]]'],
     correctIndex: 0,
     explanation: 'Subtract (1/2)x: 2x − 7 = 11 → 2x = 18 → x = 9.'
+  },
+
+  // ===========================================================================
+  // 11. SIMPLIFYING EXPRESSIONS (30 QUESTIONS)
+  // ===========================================================================
+  {
+    id: 'SE01', topic: 'SIMPLIFYING_EXPR',
+    prompt: 'Simplify the expression: [[2(x + 3) + 4x - 5]]',
+    choices: ['[[6x + 1]]', '[[6x - 2]]', '[[5x + 1]]', '[[6x + 11]]'],
+    correctIndex: 0,
+    explanation: 'Distribute 2: 2x + 6 + 4x − 5 = 6x + 1.'
+  },
+  {
+    id: 'SE02', topic: 'SIMPLIFYING_EXPR',
+    prompt: 'Simplify completely: [[-3(2x - 5) + 4(x + 2)]]',
+    choices: ['[[-2x + 23]]', '[[-2x - 7]]', '[[-2x + 7]]', '[[-10x + 23]]'],
+    correctIndex: 0,
+    explanation: '−6x + 15 + 4x + 8 = −2x + 23.'
+  },
+  {
+    id: 'SE03', topic: 'SIMPLIFYING_EXPR',
+    prompt: 'Simplify: [[7 - 2(3x - 4) + x]]',
+    choices: ['[[-5x + 15]]', '[[-5x - 1]]', '[[-6x + 15]]', '[[5x + 15]]'],
+    correctIndex: 0,
+    explanation: 'Distribute −2: 7 − 6x + 8 + x = −5x + 15.'
+  },
+  {
+    id: 'SE04', topic: 'SIMPLIFYING_EXPR',
+    prompt: 'Combine like terms: [[5x - 9y + 2x + 4y]]',
+    choices: ['[[7x - 5y]]', '[[7x + 13y]]', '[[3x - 5y]]', '[[2xy]]'],
+    correctIndex: 0,
+    explanation: 'Combine x terms (5x + 2x = 7x) and y terms (−9y + 4y = −5y).'
+  },
+  {
+    id: 'SE05', topic: 'SIMPLIFYING_EXPR',
+    prompt: 'Which expression is equivalent to [[-(4x - 9) + 6x]]?',
+    choices: ['[[2x + 9]]', '[[2x - 9]]', '[[-10x + 9]]', '[[10x - 9]]'],
+    correctIndex: 0,
+    explanation: '−4x + 9 + 6x = 2x + 9.'
+  },
+  {
+    id: 'SE06', topic: 'SIMPLIFYING_EXPR',
+    prompt: 'Simplify: [[4(3n - 2) - 5(n - 1)]]',
+    choices: ['[[7n - 3]]', '[[7n - 13]]', '[[7n - 1]]', '[[17n - 3]]'],
+    correctIndex: 0,
+    explanation: '12n − 8 − 5n + 5 = 7n − 3.'
+  },
+  {
+    id: 'SE07', topic: 'SIMPLIFYING_EXPR',
+    prompt: 'Simplify the expression: [[\\frac{1}{2}(8x - 12) + 3(x + 4)]]',
+    choices: ['[[7x + 6]]', '[[7x - 8]]', '[[5x + 6]]', '[[7x + 18]]'],
+    correctIndex: 0,
+    explanation: '4x − 6 + 3x + 12 = 7x + 6.'
+  },
+  {
+    id: 'SE08', topic: 'SIMPLIFYING_EXPR',
+    prompt: 'What is the simplified form of [[6a^{2} - 3a + 9 - 2a^{2} + 7a - 4]]?',
+    choices: ['[[4a^{2} + 4a + 5]]', '[[4a^{2} - 10a + 5]]', '[[8a^{2} + 4a + 5]]', '[[4a^{2} + 4a - 13]]'],
+    correctIndex: 0,
+    explanation: '(6a² − 2a²) + (−3a + 7a) + (9 − 4) = 4a² + 4a + 5.'
+  },
+  {
+    id: 'SE09', topic: 'SIMPLIFYING_EXPR',
+    prompt: 'Simplify: [[\\frac{2}{3}(9y + 15) - 4y]]',
+    choices: ['[[2y + 10]]', '[[2y + 15]]', '[[10y + 10]]', '[[2y - 10]]'],
+    correctIndex: 0,
+    explanation: '(2/3)(9y) + (2/3)(15) − 4y = 6y + 10 − 4y = 2y + 10.'
+  },
+  {
+    id: 'SE10', topic: 'SIMPLIFYING_EXPR',
+    prompt: 'A rectangle has length [[3x + 5]] and width [[x - 2]]. Which simplified expression represents its perimeter?',
+    choices: ['[[8x + 6]]', '[[4x + 3]]', '[[8x + 14]]', '[[3x^{2} - x - 10]]'],
+    correctIndex: 0,
+    explanation: 'P = 2(3x + 5) + 2(x − 2) = 6x + 10 + 2x − 4 = 8x + 6.'
+  },
+  {
+    id: 'SE11', topic: 'SIMPLIFYING_EXPR',
+    prompt: 'Simplify: [[5(2m - 1) - (3m + 7)]]',
+    choices: ['[[7m - 12]]', '[[7m + 2]]', '[[7m - 6]]', '[[13m - 12]]'],
+    correctIndex: 0,
+    explanation: '10m − 5 − 3m − 7 = 7m − 12.'
+  },
+  {
+    id: 'SE12', topic: 'SIMPLIFYING_EXPR',
+    prompt: 'Simplify the expression: [[0.5(10x + 6) - 2.5x + 4]]',
+    choices: ['[[2.5x + 7]]', '[[7.5x + 7]]', '[[2.5x + 10]]', '[[2.5x + 1]]'],
+    correctIndex: 0,
+    explanation: '5x + 3 − 2.5x + 4 = 2.5x + 7.'
+  },
+  {
+    id: 'SE13', topic: 'SIMPLIFYING_EXPR',
+    prompt: 'Maya simplifies [[9 - 3(2x - 5)]]. Where does her error FIRST appear?',
+    visual: {
+      type: 'steps',
+      steps: [
+        { label: 'Given', expr: '[[9 - 3(2x - 5)]]' },
+        { label: 'Step 1', expr: '[[6(2x - 5)]]' },
+        { label: 'Step 2', expr: '[[12x - 30]]' }
+      ]
+    },
+    choices: [
+      'Step 1: she subtracted 9 − 3 before multiplying −3(2x − 5)',
+      'Step 2: 6 times −5 equals +30, not −30',
+      'Step 1: she should have added 9 + 3 to get 12',
+      'No error was made'
+    ],
+    correctIndex: 0,
+    explanation: 'Order of operations requires distributing −3 before subtracting from 9.'
+  },
+  {
+    id: 'SE14', topic: 'SIMPLIFYING_EXPR',
+    prompt: 'What is the CORRECT simplified form of [[9 - 3(2x - 5)]]?',
+    choices: ['[[-6x + 24]]', '[[-6x - 6]]', '[[12x - 30]]', '[[6x + 24]]'],
+    correctIndex: 0,
+    explanation: '9 − 6x + 15 = −6x + 24.'
+  },
+  {
+    id: 'SE15', topic: 'SIMPLIFYING_EXPR',
+    prompt: 'Simplify using exponent rules: [[(3x^{4})(5x^{2})]]',
+    choices: ['[[15x^{6}]]', '[[15x^{8}]]', '[[8x^{6}]]', '[[8x^{8}]]'],
+    correctIndex: 0,
+    explanation: 'Multiply coefficients (3 × 5 = 15) and add exponents (4 + 2 = 6).'
+  },
+  {
+    id: 'SE16', topic: 'SIMPLIFYING_EXPR',
+    prompt: 'Simplify: [[(2y^{3})^{4}]]',
+    choices: ['[[16y^{12}]]', '[[8y^{12}]]', '[[16y^{7}]]', '[[2y^{12}]]'],
+    correctIndex: 0,
+    explanation: 'Raise both factors to the 4th power: 2⁴ = 16 and (y³)⁴ = y¹².'
+  },
+  {
+    id: 'SE17', topic: 'SIMPLIFYING_EXPR',
+    prompt: 'For nonzero [[x]] and [[y]], simplify: [[\\frac{18x^{7}y^{3}}{6x^{2}y}]]',
+    choices: ['[[3x^{5}y^{2}]]', '[[3x^{9}y^{4}]]', '[[12x^{5}y^{2}]]', '[[3x^{5}y^{3}]]'],
+    correctIndex: 0,
+    explanation: '18 ÷ 6 = 3; subtract exponents: x^(7−2) = x⁵ and y^(3−1) = y².'
+  },
+  {
+    id: 'SE18', topic: 'SIMPLIFYING_EXPR',
+    prompt: 'Simplify: [[2x(x + 5) - 3(x^{2} - 2x)]]',
+    choices: ['[[-x^{2} + 16x]]', '[[-x^{2} + 4x]]', '[[5x^{2} + 4x]]', '[[-x^{2} + 10x]]'],
+    correctIndex: 0,
+    explanation: '2x² + 10x − 3x² + 6x = −x² + 16x.'
+  },
+  {
+    id: 'SE19', topic: 'SIMPLIFYING_EXPR',
+    prompt: 'Which expression is equivalent to [[\\frac{12x - 18}{6} + 5x]]?',
+    choices: ['[[7x - 3]]', '[[7x - 18]]', '[[17x - 3]]', '[[7x + 3]]'],
+    correctIndex: 0,
+    explanation: 'Divide both numerator terms by 6: (2x − 3) + 5x = 7x − 3.'
+  },
+  {
+    id: 'SE20', topic: 'SIMPLIFYING_EXPR',
+    prompt: 'Simplify: [[3(2x - (x - 4))]]',
+    choices: ['[[3x + 12]]', '[[3x - 12]]', '[[9x - 12]]', '[[x + 12]]'],
+    correctIndex: 0,
+    explanation: 'Inside parentheses: 2x − x + 4 = x + 4; then 3(x + 4) = 3x + 12.'
+  },
+  {
+    id: 'SE21', topic: 'SIMPLIFYING_EXPR',
+    prompt: 'Simplify: [[\\frac{1}{4}(16k - 8) - \\frac{1}{2}(6k + 4)]]',
+    choices: ['[[k - 4]]', '[[k]]', '[[7k - 4]]', '[[k + 4]]'],
+    correctIndex: 0,
+    explanation: '4k − 2 − 3k − 2 = k − 4.'
+  },
+  {
+    id: 'SE22', topic: 'SIMPLIFYING_EXPR',
+    prompt: 'Which expression simplifies to [[5x - 11]]?',
+    choices: [
+      '[[3(2x - 3) - (x + 2)]]',
+      '[[3(2x - 3) - (x - 2)]]',
+      '[[2(3x - 4) - x - 1]]',
+      '[[5(x - 2) - 11]]'
+    ],
+    correctIndex: 0,
+    explanation: '3(2x − 3) − (x + 2) = 6x − 9 − x − 2 = 5x − 11.'
+  },
+  {
+    id: 'SE23', topic: 'SIMPLIFYING_EXPR',
+    prompt: 'Simplify: [[-4(x^{2} - 2x + 3) + 2(2x^{2} + 5x - 1)]]',
+    choices: ['[[18x - 14]]', '[[-8x^{2} + 18x - 14]]', '[[18x - 10]]', '[[-2x - 14]]'],
+    correctIndex: 0,
+    explanation: '−4x² + 8x − 12 + 4x² + 10x − 2 = 18x − 14 (the x² terms cancel).'
+  },
+  {
+    id: 'SE24', topic: 'SIMPLIFYING_EXPR',
+    prompt: 'Simplify the expression: [[8(a - 2b) - 3(2a - 5b)]]',
+    choices: ['[[2a - b]]', '[[2a - 31b]]', '[[14a - b]]', '[[2a + b]]'],
+    correctIndex: 0,
+    explanation: '8a − 16b − 6a + 15b = 2a − b.'
+  },
+  {
+    id: 'SE25', topic: 'SIMPLIFYING_EXPR',
+    prompt: 'Simplify using order of operations: [[4 + 3(2x - 1) - 5x]]',
+    choices: ['[[x + 1]]', '[[9x - 7]]', '[[x + 7]]', '[[-x + 1]]'],
+    correctIndex: 0,
+    explanation: '4 + 6x − 3 − 5x = x + 1.'
+  },
+  {
+    id: 'SE26', topic: 'SIMPLIFYING_EXPR',
+    prompt: 'Simplify: [[(4x^{3}y^{2})^{2}(xy)]]',
+    choices: ['[[16x^{7}y^{5}]]', '[[8x^{7}y^{5}]]', '[[16x^{6}y^{3}]]', '[[16x^{5}y^{4}]]'],
+    correctIndex: 0,
+    explanation: '(4x³y²)² = 16x⁶y⁴; multiplying by xy adds 1 to each exponent → 16x⁷y⁵.'
+  },
+  {
+    id: 'SE27', topic: 'SIMPLIFYING_EXPR',
+    prompt: 'Which simplified expression equals the sum of [[3x^{2} - 4x + 7]] and [[-x^{2} + 9x - 12]]?',
+    choices: ['[[2x^{2} + 5x - 5]]', '[[4x^{2} + 5x - 5]]', '[[2x^{2} - 13x - 5]]', '[[2x^{2} + 5x + 19]]'],
+    correctIndex: 0,
+    explanation: '(3x² − x²) + (−4x + 9x) + (7 − 12) = 2x² + 5x − 5.'
+  },
+  {
+    id: 'SE28', topic: 'SIMPLIFYING_EXPR',
+    prompt: 'Subtract [[2x - 7]] from [[6x + 5]] and simplify.',
+    choices: ['[[4x + 12]]', '[[4x - 2]]', '[[-4x - 12]]', '[[8x - 2]]'],
+    correctIndex: 0,
+    explanation: '(6x + 5) − (2x − 7) = 6x + 5 − 2x + 7 = 4x + 12.'
+  },
+  {
+    id: 'SE29', topic: 'SIMPLIFYING_EXPR',
+    prompt: 'Simplify: [[\\frac{3}{5}(15x - 10) + \\frac{1}{2}(4x + 8)]]',
+    choices: ['[[11x - 2]]', '[[11x - 14]]', '[[7x - 2]]', '[[11x + 2]]'],
+    correctIndex: 0,
+    explanation: '(9x − 6) + (2x + 4) = 11x − 2.'
+  },
+  {
+    id: 'SE30', topic: 'SIMPLIFYING_EXPR',
+    prompt: 'Jordan simplified [[5 - (2x - 3)]] and wrote [[2 - 2x]]. What error did Jordan make?',
+    choices: [
+      'Distributed the negative to 2x, but forgot to make −3 into +3',
+      'Added 5 and 2 instead of subtracting',
+      'Combined 5 and 2x into 3x',
+      'Jordan made no error; 2 − 2x is correct'
+    ],
+    correctIndex: 0,
+    explanation: '5 − (2x − 3) = 5 − 2x + 3 = 8 − 2x.'
   }
 ];

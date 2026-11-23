@@ -18,7 +18,7 @@
     },
     "TopicStatsMap": {
       "title": "TopicStatsMap",
-      "description": "Per-topic right and wrong breakdown keyed by the 10 OST Playbook topic identifiers.",
+      "description": "Per-topic right and wrong breakdown keyed by the 11 OST Playbook topic identifiers.",
       "type": "object",
       "properties": {
         "LAZY_WAY": { "$ref": "#/entities/TopicStats" },
@@ -30,7 +30,8 @@
         "LINEAR_1": { "$ref": "#/entities/TopicStats" },
         "LINEAR_2": { "$ref": "#/entities/TopicStats" },
         "SYSTEMS": { "$ref": "#/entities/TopicStats" },
-        "EXPR_EQ_INEQ": { "$ref": "#/entities/TopicStats" }
+        "EXPR_EQ_INEQ": { "$ref": "#/entities/TopicStats" },
+        "SIMPLIFYING_EXPR": { "$ref": "#/entities/TopicStats" }
       },
       "required": [
         "LAZY_WAY",
@@ -42,7 +43,8 @@
         "LINEAR_1",
         "LINEAR_2",
         "SYSTEMS",
-        "EXPR_EQ_INEQ"
+        "EXPR_EQ_INEQ",
+        "SIMPLIFYING_EXPR"
       ]
     },
     "StudentProgress": {
@@ -73,7 +75,11 @@
         },
         "topics": {
           "$ref": "#/entities/TopicStatsMap",
-          "description": "Map of all 10 OST Playbook topics tracking lifetime correct and wrong counts."
+          "description": "Map of all 11 OST Playbook topics tracking lifetime correct and wrong counts."
+        },
+        "legendUnlocked": {
+          "type": "boolean",
+          "description": "Whether the student has beaten the Legend 10-team ladder challenge to unlock 99 OVR squads."
         },
         "createdAt": {
           "type": "string",
@@ -95,12 +101,140 @@
         "createdAt",
         "updatedAt"
       ]
+    },
+    "MidMatchSnapshot": {
+      "title": "MidMatchSnapshot",
+      "description": "In-game quarter, clock, score, turbo, streak, math counter, and player foul snapshot for resuming mid-match.",
+      "type": "object",
+      "properties": {
+        "active": { "type": "boolean" },
+        "quarter": { "type": "integer" },
+        "clock": { "type": "number" },
+        "mathTimer": { "type": "number" },
+        "playerScore": { "type": "integer" },
+        "cpuScore": { "type": "integer" },
+        "playerTurbo": { "type": "number" },
+        "cpuTurbo": { "type": "number" },
+        "playerStreak": { "type": "integer" },
+        "cpuStreak": { "type": "integer" },
+        "dunksCount": { "type": "integer" },
+        "blocksCount": { "type": "integer" },
+        "mathCorrect": { "type": "integer" },
+        "mathTotal": { "type": "integer" },
+        "p0Foul": { "type": "integer" },
+        "p1Foul": { "type": "integer" },
+        "p2Foul": { "type": "integer" },
+        "p3Foul": { "type": "integer" }
+      },
+      "required": [
+        "active",
+        "quarter",
+        "clock",
+        "mathTimer",
+        "playerScore",
+        "cpuScore",
+        "playerTurbo",
+        "cpuTurbo",
+        "playerStreak",
+        "cpuStreak",
+        "dunksCount",
+        "blocksCount",
+        "mathCorrect",
+        "mathTotal",
+        "p0Foul",
+        "p1Foul",
+        "p2Foul",
+        "p3Foul"
+      ]
+    },
+    "LadderSave": {
+      "title": "LadderSave",
+      "description": "Saved 10-team Ladder Challenge state including difficulty, drawn 10-team bracket, rung progress, and optional mid-match snapshot.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth UID of the student owner."
+        },
+        "difficulty": {
+          "type": "string",
+          "enum": ["rookie", "allstar", "legend"],
+          "description": "Ladder Challenge difficulty tier."
+        },
+        "playerTeamId": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 8,
+          "pattern": "^[A-Z0-9]+$",
+          "description": "Player squad abbreviation."
+        },
+        "ostTopic": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 32,
+          "pattern": "^[A-Z0-9_]+$",
+          "description": "Active OST Playbook topic ID or ALL."
+        },
+        "teams": {
+          "type": "array",
+          "description": "Ordered 10-team opponent bracket IDs for the ladder run."
+        },
+        "currentIndex": {
+          "type": "integer",
+          "description": "Zero-based current rung index (0 to 9)."
+        },
+        "wins": {
+          "type": "integer",
+          "description": "Total ladder matches won in this run (0 to 10)."
+        },
+        "losses": {
+          "type": "integer",
+          "description": "Total ladder losses/retries in this run."
+        },
+        "completed": {
+          "type": "boolean",
+          "description": "Whether all 10 ladder teams have been defeated."
+        },
+        "midMatch": {
+          "$ref": "#/entities/MidMatchSnapshot",
+          "description": "Optional mid-match pause/save state."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "uid",
+        "difficulty",
+        "playerTeamId",
+        "ostTopic",
+        "teams",
+        "currentIndex",
+        "wins",
+        "losses",
+        "completed",
+        "midMatch",
+        "createdAt",
+        "updatedAt"
+      ]
     }
   },
   "firestore": {
     "/studentProgress/{userId}": {
       "schema": { "$ref": "#/entities/StudentProgress" },
       "description": "Stores each signed-in student's lifetime and per-topic OST Playbook right/wrong statistics, readable and writable only by that authenticated student."
+    },
+    "/ladderSaves/{userId}": {
+      "schema": { "$ref": "#/entities/LadderSave" },
+      "description": "Stores each signed-in student's saved 10-team Ladder Challenge bracket and optional mid-match state, readable and writable only by that student."
     }
   }
 }
