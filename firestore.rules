@@ -65,7 +65,7 @@ service cloud.firestore {
           'uid', 'displayName', 'lifetimeCorrect', 'lifetimeWrong', 'topics', 'createdAt', 'updatedAt'
         ]) &&
         data.keys().hasOnly([
-          'uid', 'displayName', 'lifetimeCorrect', 'lifetimeWrong', 'topics', 'legendUnlocked', 'createdAt', 'updatedAt'
+          'uid', 'displayName', 'lifetimeCorrect', 'lifetimeWrong', 'lifetimeWins', 'topics', 'legendUnlocked', 'createdAt', 'updatedAt'
         ]) &&
         data.uid is string && data.uid.size() >= 1 && data.uid.size() <= 128 &&
         data.uid.matches('^[a-zA-Z0-9_\\-]+$') &&
@@ -73,9 +73,26 @@ service cloud.firestore {
         data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 120 &&
         data.lifetimeCorrect is int && data.lifetimeCorrect >= 0 && data.lifetimeCorrect <= 10000000 &&
         data.lifetimeWrong is int && data.lifetimeWrong >= 0 && data.lifetimeWrong <= 10000000 &&
+        (!('lifetimeWins' in data) || (data.lifetimeWins is int && data.lifetimeWins >= 0 && data.lifetimeWins <= 1000000)) &&
         isValidTopicsMap(data.topics) &&
         (!('legendUnlocked' in data) || data.legendUnlocked is bool) &&
         data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidLeaderboardEntry(data) {
+      return data.keys().hasAll([
+          'uid', 'firstName', 'totalWins', 'lifetimeCorrect', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'uid', 'firstName', 'totalWins', 'lifetimeCorrect', 'updatedAt'
+        ]) &&
+        data.uid is string && data.uid.size() >= 1 && data.uid.size() <= 128 &&
+        data.uid.matches('^[a-zA-Z0-9_\\-]+$') &&
+        data.uid == request.auth.uid &&
+        data.firstName is string && data.firstName.size() >= 1 && data.firstName.size() <= 40 &&
+        data.totalWins is int && data.totalWins >= 0 && data.totalWins <= 1000000 &&
+        data.lifetimeCorrect is int && data.lifetimeCorrect >= 0 && data.lifetimeCorrect <= 10000000 &&
         data.updatedAt is timestamp;
     }
 
@@ -171,14 +188,40 @@ service cloud.firestore {
         isValidStudentProgress(incoming()) &&
         (
           incoming().diff(existing()).affectedKeys().hasOnly([
-            'displayName', 'lifetimeCorrect', 'lifetimeWrong', 'topics', 'legendUnlocked', 'updatedAt'
+            'displayName', 'lifetimeCorrect', 'lifetimeWrong', 'lifetimeWins', 'topics', 'legendUnlocked', 'updatedAt'
           ]) &&
           incoming().uid == existing().uid &&
           incoming().createdAt == existing().createdAt &&
           incoming().updatedAt == request.time &&
           incoming().lifetimeCorrect >= existing().lifetimeCorrect &&
           incoming().lifetimeWrong >= existing().lifetimeWrong &&
+          (!('lifetimeWins' in existing()) || (('lifetimeWins' in incoming()) && incoming().lifetimeWins >= existing().lifetimeWins)) &&
           (!('legendUnlocked' in existing()) || existing().legendUnlocked == false || (('legendUnlocked' in incoming()) && incoming().legendUnlocked == true))
+        );
+
+      allow delete: if false;
+    }
+
+    match /leaderboard/{userId} {
+      allow get: if isValidId(userId) && existing().firstName is string;
+      allow list: if request.query.limit != null && request.query.limit <= 20;
+
+      allow create: if isValidId(userId) &&
+        isOwner(userId) &&
+        isValidLeaderboardEntry(incoming()) &&
+        incoming().updatedAt == request.time;
+
+      allow update: if isValidId(userId) &&
+        isOwner(userId) &&
+        isValidLeaderboardEntry(incoming()) &&
+        (
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'firstName', 'totalWins', 'lifetimeCorrect', 'updatedAt'
+          ]) &&
+          incoming().uid == existing().uid &&
+          incoming().updatedAt == request.time &&
+          incoming().totalWins >= existing().totalWins &&
+          incoming().lifetimeCorrect >= existing().lifetimeCorrect
         );
 
       allow delete: if false;

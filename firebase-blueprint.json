@@ -73,6 +73,10 @@
           "type": "integer",
           "description": "Total lifetime wrong answers across all OST Playbook topics."
         },
+        "lifetimeWins": {
+          "type": "integer",
+          "description": "Total all-time match wins across Quick Play, Ladder, and Head-to-Head."
+        },
         "topics": {
           "$ref": "#/entities/TopicStatsMap",
           "description": "Map of all 11 OST Playbook topics tracking lifetime correct and wrong counts."
@@ -225,6 +229,39 @@
         "createdAt",
         "updatedAt"
       ]
+    },
+    "LeaderboardEntry": {
+      "title": "LeaderboardEntry",
+      "description": "Public all-time leaderboard entry storing Google Sign-In first name, total wins, and total correct OST answers.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth UID of the student owner."
+        },
+        "firstName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40,
+          "description": "Student first name from Google Sign-In."
+        },
+        "totalWins": {
+          "type": "integer",
+          "description": "All-time match wins."
+        },
+        "lifetimeCorrect": {
+          "type": "integer",
+          "description": "All-time correctly answered OST Playbook questions."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "firstName", "totalWins", "lifetimeCorrect", "updatedAt"]
     }
   },
   "firestore": {
@@ -235,6 +272,10 @@
     "/ladderSaves/{userId}": {
       "schema": { "$ref": "#/entities/LadderSave" },
       "description": "Stores each signed-in student's saved 10-team Ladder Challenge bracket and optional mid-match state, readable and writable only by that student."
+    },
+    "/leaderboard/{userId}": {
+      "schema": { "$ref": "#/entities/LeaderboardEntry" },
+      "description": "Stores each signed-in student's first name, total wins, and total correct OST answers for the Top 10 All-Time Leaderboards."
     }
   }
 }

@@ -51,8 +51,16 @@ export interface SessionStatsState {
 export interface LifetimeProgressView {
   lifetimeCorrect: number;
   lifetimeWrong: number;
+  lifetimeWins: number;
   topics: TopicStatsMap;
   legendUnlocked: boolean;
+}
+
+export interface LeaderboardEntry {
+  uid: string;
+  firstName: string;
+  totalWins: number;
+  lifetimeCorrect: number;
 }
 
 export function isValidOstTopicId(value: unknown): value is OstTopicId {

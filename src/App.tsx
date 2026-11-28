@@ -5,21 +5,24 @@
 
 import { onAuthStateChanged, type User } from 'firebase/auth';
 import { doc, onSnapshot } from 'firebase/firestore';
-import { BarChart3, CheckCircle2, LogOut, Maximize2, Minimize2, XCircle } from 'lucide-react';
+import { BarChart3, CheckCircle2, LogOut, Maximize2, Minimize2, Trophy, XCircle } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ErrorBoundary } from './components/ErrorBoundary';
+import { LeaderboardModal } from './components/LeaderboardModal';
 import { StatsDrawerModal } from './components/StatsDrawerModal';
 import {
   auth,
   clearLadderInFirestore,
   db,
   ensureStudentProgressDoc,
+  extractFirstName,
   fetchLadderFromFirestore,
   handleFirestoreError,
   OperationType,
   parseLadderSaveDoc,
   parseLifetimeDoc,
   recordAnswerInFirestore,
+  recordMatchWinInFirestore,
   saveLadderInFirestore,
   signInWithGoogle,
   signOutStudent,
@@ -47,6 +50,7 @@ function createEmptyLifetime(): LifetimeProgressView {
   return {
     lifetimeCorrect: 0,
     lifetimeWrong: 0,
+    lifetimeWins: 0,
     topics: createEmptyTopicMap(),
     legendUnlocked: false,
   };
@@ -163,6 +167,7 @@ function StudentTrackerShell() {
   const [guestLifetime, setGuestLifetime] = useState<LifetimeProgressView>(loadGuestLifetime);
   const [cloudLifetime, setCloudLifetime] = useState<LifetimeProgressView>(createEmptyLifetime);
   const [statsModalOpen, setStatsModalOpen] = useState(false);
+  const [leaderboardOpen, setLeaderboardOpen] = useState(false);
   const [isMobileDevice, setIsMobileDevice] = useState<boolean>(detectMobileOrTabletClient);
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [cloudLadder, setCloudLadder] = useState<LadderSaveData | null>(null);
@@ -237,7 +242,12 @@ function StudentTrackerShell() {
   }, []);
 
   const pushLadderToIframe = useCallback(
-    (ladderData: LadderSaveData | null, signedInFlag: boolean, unlockedFlag: boolean) => {
+    (
+      ladderData: LadderSaveData | null,
+      signedInFlag: boolean,
+      unlockedFlag: boolean,
+      firstName = ''
+    ) => {
       try {
         iframeRef.current?.contentWindow?.postMessage(
           {
@@ -245,6 +255,7 @@ function StudentTrackerShell() {
             ladder: ladderData,
             isSignedIn: signedInFlag,
             legendUnlocked: unlockedFlag,
+            firstName,
           },
           window.location.origin
         );
@@ -323,7 +334,7 @@ function StudentTrackerShell() {
         const gUnlocked = Boolean(
           loadGuestLegendUnlocked() || (gLadder?.completed && gLadder?.difficulty === 'legend')
         );
-        pushLadderToIframe(gLadder, false, gUnlocked);
+        pushLadderToIframe(gLadder, false, gUnlocked, '');
       } else {
         setAuthNotice(null);
       }
@@ -334,7 +345,7 @@ function StudentTrackerShell() {
   // Keep iframe synchronized whenever signed-in unlock state changes
   useEffect(() => {
     if (!authReady || !user || !cloudLadderLoaded) return;
-    pushLadderToIframe(cloudLadder, true, cloudEffectiveUnlocked);
+    pushLadderToIframe(cloudLadder, true, cloudEffectiveUnlocked, extractFirstName(user));
   }, [authReady, user, cloudLadderLoaded, cloudLadder, cloudEffectiveUnlocked, pushLadderToIframe]);
 
   // Firestore real-time listeners (only when authenticated)
@@ -404,10 +415,40 @@ function StudentTrackerShell() {
       if (data.type === 'OST_REQUEST_LADDER_SYNC') {
         if (user) {
           if (cloudLadderLoaded) {
-            pushLadderToIframe(cloudLadder, true, cloudEffectiveUnlocked);
+            pushLadderToIframe(cloudLadder, true, cloudEffectiveUnlocked, extractFirstName(user));
           }
         } else {
-          pushLadderToIframe(guestLadder, false, guestEffectiveUnlocked);
+          pushLadderToIframe(guestLadder, false, guestEffectiveUnlocked, '');
+        }
+        return;
+      }
+
+      if (data.type === 'OST_OPEN_LEADERBOARD') {
+        setLeaderboardOpen(true);
+        return;
+      }
+
+      if (data.type === 'OST_MATCH_WON') {
+        if (user) {
+          setCloudLifetime((prev) => ({
+            ...prev,
+            lifetimeWins: prev.lifetimeWins + 1,
+          }));
+          const activeUser = user;
+          writeQueueRef.current = writeQueueRef.current
+            .then(() => recordMatchWinInFirestore(activeUser))
+            .catch((err) => {
+              setSyncError(err instanceof Error ? err : new Error(String(err)));
+            });
+        } else {
+          setGuestLifetime((prev) => {
+            const updated: LifetimeProgressView = {
+              ...prev,
+              lifetimeWins: prev.lifetimeWins + 1,
+            };
+            saveGuestLifetime(updated);
+            return updated;
+          });
         }
         return;
       }
@@ -423,7 +464,8 @@ function StudentTrackerShell() {
                 pushLadderToIframe(
                   fetched,
                   true,
-                  Boolean(cloudEffectiveUnlocked || (fetched.completed && fetched.difficulty === 'legend'))
+                  Boolean(cloudEffectiveUnlocked || (fetched.completed && fetched.difficulty === 'legend')),
+                  extractFirstName(activeUser)
                 );
               }
               postLadderLoadResult(Boolean(fetched), fetched, true);
@@ -453,7 +495,8 @@ function StudentTrackerShell() {
                 pushLadderToIframe(
                   fetched,
                   true,
-                  Boolean(fetched.completed && fetched.difficulty === 'legend')
+                  Boolean(fetched.completed && fetched.difficulty === 'legend'),
+                  extractFirstName(signedInUser)
                 );
               }
               postLadderLoadResult(Boolean(fetched), fetched, true);
@@ -637,6 +680,23 @@ function StudentTrackerShell() {
     returnFocusToGame();
   };
 
+  const openLeaderboardModal = () => {
+    try {
+      iframeRef.current?.contentWindow?.postMessage(
+        { type: 'OST_PAUSE_IF_PLAYING' },
+        window.location.origin
+      );
+    } catch {
+      // Ignore postMessage failure if iframe not ready
+    }
+    setLeaderboardOpen(true);
+  };
+
+  const closeLeaderboardModal = () => {
+    setLeaderboardOpen(false);
+    returnFocusToGame();
+  };
+
   const handleResetSession = () => {
     setSessionStats(createEmptySessionStats());
   };
@@ -772,6 +832,17 @@ function StudentTrackerShell() {
               <span className="hidden sm:inline">Topic Stats</span>
             </button>
 
+            {/* Open All-Time Leaderboards */}
+            <button
+              type="button"
+              onClick={openLeaderboardModal}
+              className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-amber-950/70 hover:bg-amber-900/80 border border-amber-400/60 text-amber-200 text-[11px] font-extrabold uppercase tracking-wider cursor-pointer transition shrink-0"
+              title="All-Time Top 10 Leaderboards"
+            >
+              <Trophy className="w-3.5 h-3.5" />
+              <span className="hidden sm:inline">Leaders</span>
+            </button>
+
             {/* Phone/Tablet Only: Fullscreen Landscape Button */}
             {isMobileDevice && (
               <button
@@ -816,9 +887,11 @@ function StudentTrackerShell() {
         onLoad={() => {
           iframeRef.current?.contentWindow?.focus();
           if (user) {
-            if (cloudLadderLoaded) pushLadderToIframe(cloudLadder, true, cloudEffectiveUnlocked);
+            if (cloudLadderLoaded) {
+              pushLadderToIframe(cloudLadder, true, cloudEffectiveUnlocked, extractFirstName(user));
+            }
           } else {
-            pushLadderToIframe(guestLadder, false, guestEffectiveUnlocked);
+            pushLadderToIframe(guestLadder, false, guestEffectiveUnlocked, '');
           }
         }}
         className="w-full flex-1 min-h-0 border-0 block bg-[#080c14]"
@@ -834,6 +907,15 @@ function StudentTrackerShell() {
         lifetimeStats={displayedLifetime}
         onSignIn={handleSignIn}
         onResetSession={handleResetSession}
+      />
+
+      {/* ALL-TIME LEADERBOARD MODAL */}
+      <LeaderboardModal
+        open={leaderboardOpen}
+        onClose={closeLeaderboardModal}
+        user={user}
+        lifetimeStats={displayedLifetime}
+        onSignIn={handleSignIn}
       />
     </div>
   );

@@ -320,22 +320,30 @@
         <div class="w-full max-w-5xl mx-auto lg:my-auto flex flex-col gap-3.5 sm:gap-4 pb-2">
         <!-- HEADER TITLE -->
         <div class="text-center relative flex flex-col items-center">
-          <button id="toggleSoundBtn" class="self-end sm:self-auto sm:absolute sm:right-0 sm:top-1 mb-1 sm:mb-0 px-3 py-1.5 rounded-xl bg-[#0e1525] hover:bg-slate-800 border border-slate-700/80 text-xs font-bold text-slate-300 cursor-pointer">
-            SFX: ON
-          </button>
+          <div class="self-end sm:self-auto sm:absolute sm:right-0 sm:top-1 mb-1 sm:mb-0 flex items-center gap-1.5">
+            <button id="openLeaderboardBtn" type="button" class="px-3 py-1.5 rounded-xl bg-amber-950/80 hover:bg-amber-900/90 border border-amber-400/70 text-xs font-extrabold text-amber-300 uppercase tracking-wider cursor-pointer transition">
+              🏆 LEADERS
+            </button>
+            <button id="toggleSoundBtn" type="button" class="px-3 py-1.5 rounded-xl bg-[#0e1525] hover:bg-slate-800 border border-slate-700/80 text-xs font-bold text-slate-300 cursor-pointer">
+              SFX: ON
+            </button>
+          </div>
           <h1 class="font-arcade text-3xl sm:text-5xl md:text-6xl title-gradient tracking-wide uppercase leading-tight">
             NBA JAM: ON FIRE
           </h1>
           <p class="text-[11px] sm:text-sm text-slate-300 font-medium mt-1 px-2">
-            Real-Life NBA Ratings • Aerial Dunk Packages • 300 Algebra 1 OST Playbook Questions
+            Real-Life NBA Ratings • Aerial Dunk Packages • 330 Algebra 1 OST Playbook Questions
           </p>
-          <!-- GAME MODE SWITCHER: QUICK PLAY VS 10-TEAM LADDER CHALLENGE -->
-          <div class="mt-2.5 inline-flex items-center p-1 rounded-2xl bg-[#0b101d] border border-slate-700/80 gap-1 shadow-lg">
-            <button id="modeQuickBtn" type="button" class="px-4 sm:px-6 py-2 rounded-xl font-arcade text-xs sm:text-sm tracking-wider uppercase cursor-pointer transition">
+          <!-- GAME MODE SWITCHER: QUICK PLAY VS 10-TEAM LADDER CHALLENGE VS HEAD-TO-HEAD (2P) -->
+          <div class="mt-2.5 inline-flex flex-wrap items-center justify-center p-1 rounded-2xl bg-[#0b101d] border border-slate-700/80 gap-1 shadow-lg">
+            <button id="modeQuickBtn" type="button" class="px-3.5 sm:px-5 py-2 rounded-xl font-arcade text-xs sm:text-sm tracking-wider uppercase cursor-pointer transition">
               QUICK PLAY
             </button>
-            <button id="modeLadderBtn" type="button" class="px-4 sm:px-6 py-2 rounded-xl font-arcade text-xs sm:text-sm tracking-wider uppercase cursor-pointer transition">
+            <button id="modeLadderBtn" type="button" class="px-3.5 sm:px-5 py-2 rounded-xl font-arcade text-xs sm:text-sm tracking-wider uppercase cursor-pointer transition">
               10-TEAM LADDER CHALLENGE
+            </button>
+            <button id="modeH2hBtn" type="button" class="px-3.5 sm:px-5 py-2 rounded-xl font-arcade text-xs sm:text-sm tracking-wider uppercase cursor-pointer transition">
+              HEAD-TO-HEAD (2P)
             </button>
           </div>
         </div>
@@ -552,6 +560,148 @@
           </div>
         </div>
 
+        <!-- HEAD-TO-HEAD 2-PLAYER ONLINE PANEL -->
+        <div id="h2hPanel" class="hidden flex flex-col gap-3.5 sm:gap-4">
+          <div id="h2hErrorBox" class="hidden rounded-xl bg-rose-950/75 border border-rose-500/70 px-4 py-2.5 text-xs sm:text-sm text-rose-200 font-bold flex items-center justify-between gap-3">
+            <span id="h2hErrorText">Connection notice</span>
+            <button id="h2hErrorDismissBtn" type="button" class="text-rose-300 hover:text-white uppercase font-arcade text-[10px] cursor-pointer shrink-0">DISMISS</button>
+          </div>
+
+          <!-- TOP PLAYER PROFILE & SQUAD BAR -->
+          <div class="rounded-2xl bg-[#0b101d] border border-slate-800 p-3.5 sm:p-4 grid grid-cols-1 md:grid-cols-12 gap-3 items-center">
+            <div class="md:col-span-5 flex flex-col gap-1">
+              <label for="h2hPlayerNameInput" class="font-arcade text-[11px] text-emerald-300 uppercase tracking-wider">YOUR PLAYER NAME</label>
+              <input
+                id="h2hPlayerNameInput"
+                type="text"
+                maxlength="24"
+                placeholder="First name or nickname..."
+                class="w-full px-3 py-2 rounded-xl bg-[#080c16] border border-slate-700 text-sm font-bold text-white placeholder-slate-500 focus:outline-none focus:border-emerald-400"
+              />
+            </div>
+
+            <div class="md:col-span-4 flex items-center justify-between gap-2.5 rounded-xl bg-[#080c16] border border-slate-800 px-3 py-2">
+              <div class="flex items-center gap-2.5 min-w-0">
+                <div id="h2hMyBadge" class="w-10 h-10 rounded-lg flex items-center justify-center font-arcade text-sm text-white border border-white/60 shrink-0" style="background:#552583;">LAL</div>
+                <div class="min-w-0">
+                  <div class="text-[10px] font-arcade text-amber-400 uppercase">YOUR SQUAD</div>
+                  <div id="h2hMyTeamName" class="font-arcade text-xs sm:text-sm text-white uppercase truncate">LOS ANGELES LAKERS</div>
+                </div>
+              </div>
+              <button id="h2hChangeTeamBtn" type="button" class="px-2.5 py-1 rounded-lg bg-[#1d1b18] hover:bg-amber-500/20 border border-amber-400/70 font-arcade text-[10px] text-amber-300 uppercase cursor-pointer shrink-0">
+                TEAM
+              </button>
+            </div>
+
+            <div class="md:col-span-3 flex items-center justify-between gap-2 rounded-xl bg-[#080c16] border border-slate-800 px-3 py-2">
+              <div class="min-w-0">
+                <div class="text-[10px] font-arcade text-emerald-400 uppercase">OST TOPIC</div>
+                <div id="h2hTopicLabel" class="text-xs font-bold text-white truncate">ALL TOPICS</div>
+              </div>
+              <button id="h2hTopicBtn" type="button" class="px-2.5 py-1 rounded-lg bg-[#0b2922] hover:bg-emerald-500/25 border border-emerald-400/70 font-arcade text-[10px] text-emerald-300 uppercase cursor-pointer shrink-0">
+                PICK
+              </button>
+            </div>
+          </div>
+
+          <!-- SETUP VIEW: CREATE OR JOIN ROOM CODE -->
+          <div id="h2hSetupView" class="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <!-- CREATE ROOM -->
+            <div class="rounded-2xl bg-[#0b101d] border-2 border-cyan-500/65 p-4 sm:p-5 flex flex-col justify-between gap-3">
+              <div>
+                <span class="inline-block px-2 py-0.5 rounded bg-cyan-500/20 border border-cyan-400/50 text-[10px] font-arcade text-cyan-300 uppercase mb-2">HOST • PLAYER 1 (LEFT SIDE)</span>
+                <h3 class="font-arcade text-lg sm:text-xl text-white uppercase">CREATE ROOM CODE</h3>
+                <p class="text-xs text-slate-300 mt-1 leading-relaxed">
+                  Generate a 6-letter room code and send it to another student on their device. You both answer OST questions together before play resumes!
+                </p>
+              </div>
+              <button id="h2hCreateBtn" type="button" class="tipoff-btn w-full py-3 rounded-xl font-arcade text-sm sm:text-base text-white tracking-wider uppercase cursor-pointer">
+                CREATE ROOM CODE
+              </button>
+            </div>
+
+            <!-- JOIN ROOM -->
+            <div class="rounded-2xl bg-[#0b101d] border-2 border-rose-500/65 p-4 sm:p-5 flex flex-col justify-between gap-3">
+              <div>
+                <span class="inline-block px-2 py-0.5 rounded bg-rose-500/20 border border-rose-400/50 text-[10px] font-arcade text-rose-300 uppercase mb-2">CHALLENGER • PLAYER 2 (RIGHT SIDE)</span>
+                <h3 class="font-arcade text-lg sm:text-xl text-white uppercase">ENTER ROOM CODE</h3>
+                <p class="text-xs text-slate-300 mt-1">
+                  Got a room code from a classmate? Enter it below to join their 2-player court.
+                </p>
+                <div class="mt-3 flex items-center gap-2">
+                  <input
+                    id="h2hJoinCodeInput"
+                    type="text"
+                    maxlength="6"
+                    placeholder="ABC123"
+                    autocomplete="off"
+                    class="flex-1 min-w-0 px-3.5 py-2.5 rounded-xl bg-[#080c16] border-2 border-slate-700 font-arcade text-lg tracking-[0.22em] text-center text-amber-300 uppercase placeholder-slate-600 focus:outline-none focus:border-rose-400"
+                  />
+                  <button id="h2hJoinBtn" type="button" class="px-5 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-500 border-2 border-rose-300/70 font-arcade text-sm text-white tracking-wider uppercase cursor-pointer shrink-0 transition">
+                    JOIN
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- ACTIVE LOBBY VIEW (SHOWN ONCE IN A ROOM) -->
+          <div id="h2hLobbyView" class="hidden rounded-2xl bg-[#0b101d] border-2 border-emerald-400/75 p-4 sm:p-5 flex flex-col gap-4 shadow-[0_0_30px_rgba(16,185,129,0.12)]">
+            <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-800 pb-3">
+              <div class="flex flex-wrap items-center gap-3">
+                <div>
+                  <div class="text-[10px] font-arcade text-emerald-300 uppercase tracking-wider">SHARE THIS ROOM CODE</div>
+                  <div id="h2hRoomCodeDisplay" class="font-arcade text-2xl sm:text-4xl text-amber-300 tracking-[0.2em]">------</div>
+                </div>
+                <button id="h2hCopyCodeBtn" type="button" class="px-3 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-600 font-arcade text-xs text-cyan-300 uppercase cursor-pointer transition">
+                  COPY CODE
+                </button>
+              </div>
+              <button id="h2hLeaveBtn" type="button" class="px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-rose-950/70 border border-slate-700 hover:border-rose-500/70 font-arcade text-xs text-slate-300 hover:text-rose-200 uppercase cursor-pointer transition">
+                LEAVE ROOM
+              </button>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-3.5">
+              <!-- HOST CARD -->
+              <div class="rounded-xl bg-[#080c16] border-2 border-cyan-500/60 p-3.5 flex items-center justify-between gap-3">
+                <div class="flex items-center gap-3 min-w-0">
+                  <div id="h2hLobbyHostBadge" class="w-12 h-12 rounded-xl flex items-center justify-center font-arcade text-base text-white border border-white/60 shrink-0" style="background:#552583;">LAL</div>
+                  <div class="min-w-0">
+                    <div class="flex items-center gap-1.5">
+                      <span class="text-[10px] font-arcade text-cyan-300 uppercase">P1 • HOST</span>
+                      <span id="h2hLobbyHostYou" class="hidden px-1.5 py-0.5 rounded bg-cyan-500/20 border border-cyan-400/60 text-[9px] font-arcade text-cyan-200">YOU</span>
+                    </div>
+                    <div id="h2hLobbyHostName" class="font-bold text-sm text-white truncate">Player 1</div>
+                    <div id="h2hLobbyHostTeam" class="text-xs text-slate-400 truncate">Los Angeles Lakers</div>
+                  </div>
+                </div>
+                <span class="px-2 py-1 rounded-lg bg-emerald-950 border border-emerald-500/50 font-arcade text-[10px] text-emerald-300 shrink-0">READY</span>
+              </div>
+
+              <!-- GUEST CARD -->
+              <div id="h2hLobbyGuestCard" class="rounded-xl bg-[#080c16] border-2 border-rose-500/60 p-3.5 flex items-center justify-between gap-3">
+                <div class="flex items-center gap-3 min-w-0">
+                  <div id="h2hLobbyGuestBadge" class="w-12 h-12 rounded-xl flex items-center justify-center font-arcade text-base text-white border border-white/60 shrink-0" style="background:#334155;">?</div>
+                  <div class="min-w-0">
+                    <div class="flex items-center gap-1.5">
+                      <span class="text-[10px] font-arcade text-rose-300 uppercase">P2 • CHALLENGER</span>
+                      <span id="h2hLobbyGuestYou" class="hidden px-1.5 py-0.5 rounded bg-rose-500/20 border border-rose-400/60 text-[9px] font-arcade text-rose-200">YOU</span>
+                    </div>
+                    <div id="h2hLobbyGuestName" class="font-bold text-sm text-slate-300 truncate">Waiting for opponent...</div>
+                    <div id="h2hLobbyGuestTeam" class="text-xs text-slate-400 truncate">Share the room code above</div>
+                  </div>
+                </div>
+                <span id="h2hLobbyGuestStatus" class="px-2 py-1 rounded-lg bg-amber-950/70 border border-amber-500/50 font-arcade text-[10px] text-amber-300 shrink-0">WAITING</span>
+              </div>
+            </div>
+
+            <div class="rounded-xl bg-[#080c16] border border-slate-800 px-3.5 py-2.5 text-xs text-slate-300 flex flex-wrap items-center justify-between gap-2">
+              <span id="h2hLobbyMatchInfo">OST Topic: All Topics • Simultaneous Math Timeouts (both players must answer &amp; click Continue)</span>
+            </div>
+          </div>
+        </div>
+
         <!-- BOTTOM BAR: CONTROLS SUMMARY & DESKTOP TIP OFF! BUTTON -->
         <div class="flex flex-col lg:flex-row items-stretch lg:items-center gap-3 lg:gap-4">
           <div class="flex-1 rounded-2xl bg-[#0b101d] border border-slate-800 px-4 py-2.5 sm:py-3 flex items-center text-xs sm:text-sm text-slate-300 leading-relaxed">
@@ -672,6 +822,19 @@
         <!-- FEEDBACK & NEXT BUTTON -->
         <div id="mathFeedbackBox" class="hidden math-prose rounded-xl p-3.5 border text-sm font-semibold mb-3"></div>
 
+        <!-- HEAD-TO-HEAD SIMULTANEOUS SYNC STATUS BAR -->
+        <div id="mathSyncBar" class="hidden rounded-xl bg-[#070b14] border border-cyan-500/45 px-3.5 py-2.5 mb-3 flex flex-wrap items-center justify-between gap-2 text-xs">
+          <div class="flex items-center gap-2">
+            <span class="font-arcade text-cyan-300 uppercase text-[11px]" id="mathSyncHostName">HOST:</span>
+            <span id="mathSyncHostState" class="font-bold text-amber-300">Answering...</span>
+          </div>
+          <div class="text-[11px] font-extrabold text-slate-400 uppercase tracking-wider">Both Must Answer &amp; Click Continue</div>
+          <div class="flex items-center gap-2">
+            <span class="font-arcade text-rose-300 uppercase text-[11px]" id="mathSyncGuestName">GUEST:</span>
+            <span id="mathSyncGuestState" class="font-bold text-amber-300">Answering...</span>
+          </div>
+        </div>
+
         <div class="flex flex-wrap items-center justify-between gap-3">
           <div class="text-xs text-slate-400">
             <span class="text-emerald-400 font-bold">Correct:</span> Full Turbo + Streak Boost •
@@ -719,6 +882,12 @@
             <div class="text-slate-400">OST SCORE</div>
             <div id="statMath" class="font-arcade text-lg sm:text-xl text-emerald-400">0 / 0</div>
           </div>
+        </div>
+
+        <div id="periodSyncBar" class="hidden rounded-xl bg-[#070b14] border border-cyan-500/45 px-3 py-2 mb-3 flex items-center justify-between gap-2 text-xs">
+          <span id="periodSyncHost" class="font-bold text-cyan-300">Host: Waiting</span>
+          <span class="text-[10px] font-arcade text-slate-400 uppercase">Both Continue to Resume</span>
+          <span id="periodSyncGuest" class="font-bold text-rose-300">Guest: Waiting</span>
         </div>
 
         <div class="flex flex-col gap-2.5">
@@ -1112,8 +1281,8 @@
 
     const state = {
       mode: 'MENU', // MENU | PLAYING | PAUSED | MATH_TIMEOUT | PERIOD_BREAK | GAME_OVER
-      gameType: 'quick', // 'quick' | 'ladder'
-      activeMatchMode: 'quick', // 'quick' | 'ladder'
+      gameType: 'quick', // 'quick' | 'ladder' | 'h2h'
+      activeMatchMode: 'quick', // 'quick' | 'ladder' | 'h2h'
       playerTeamId: 'LAL',
       cpuTeamId: 'BOS',
       selectingSide: 'player',
@@ -1124,6 +1293,8 @@
       savedLadder: null,
       legendUnlocked: false,
       isSignedIn: false,
+      studentFirstName: '',
+      winReportedForMatch: false,
       ostTopic: 'ALL',    // 'ALL' or one of window.OST_TOPICS ids
       topicModalReturnMode: 'MENU',
       soundOn: true,
@@ -1180,6 +1351,46 @@
       },
       particles: []
     };
+
+    const h2h = {
+      ws: null,
+      connected: false,
+      roomCode: '',
+      slot: null, // 'host' | 'guest'
+      ostTopic: 'ALL',
+      hostTeamId: 'LAL',
+      guestTeamId: 'BOS',
+      hostName: 'Player 1',
+      guestName: 'Player 2',
+      host: null,
+      guest: null,
+      controlledIdxHost: 0,
+      controlledIdxGuest: 2,
+      mathStatus: {
+        hostAnswered: false,
+        hostContinued: false,
+        guestAnswered: false,
+        guestContinued: false
+      },
+      myChoiceIdx: null,
+      myContinued: false,
+      periodContinued: { host: false, guest: false },
+      myPeriodContinued: false,
+      rematchReady: { host: false, guest: false },
+      myRematchRequested: false,
+      lastInputSig: '',
+      lastInputSentAt: 0
+    };
+
+    function reportMatchWinToParent() {
+      if (state.winReportedForMatch) return;
+      state.winReportedForMatch = true;
+      try {
+        if (window.parent && window.parent !== window) {
+          window.parent.postMessage({ type: 'OST_MATCH_WON' }, window.location.origin);
+        }
+      } catch (e) {}
+    }
 
     const keys = {};
 
@@ -1765,7 +1976,7 @@
         const raw = localStorage.getItem('nba_jam_2026_prefs');
         if (raw) {
           const p = JSON.parse(raw);
-          if (p.gameType === 'quick' || p.gameType === 'ladder') state.gameType = p.gameType;
+          if (p.gameType === 'quick' || p.gameType === 'ladder' || p.gameType === 'h2h') state.gameType = p.gameType;
           if (p.playerTeamId && NBA_TEAMS.some(t => t.id === p.playerTeamId)) state.playerTeamId = p.playerTeamId;
           if (p.cpuTeamId && NBA_TEAMS.some(t => t.id === p.cpuTeamId)) state.cpuTeamId = p.cpuTeamId;
           if (['rookie', 'allstar', 'legend'].includes(p.cpuDiff)) state.cpuDiff = p.cpuDiff;
@@ -1946,26 +2157,36 @@
     }
 
     function refreshMenuUI() {
+      const isQuick = state.gameType === 'quick';
       const isLadder = state.gameType === 'ladder';
+      const isH2h = state.gameType === 'h2h';
       const quickTab = document.getElementById('modeQuickBtn');
       const ladderTab = document.getElementById('modeLadderBtn');
+      const h2hTab = document.getElementById('modeH2hBtn');
       const quickPanel = document.getElementById('quickPlayPanel');
       const ladderPanel = document.getElementById('ladderPanel');
+      const h2hPanel = document.getElementById('h2hPanel');
 
-      if (quickTab && ladderTab) {
-        quickTab.className = `px-4 sm:px-6 py-2 rounded-xl font-arcade text-xs sm:text-sm tracking-wider uppercase cursor-pointer transition ${
-          !isLadder
+      if (quickTab && ladderTab && h2hTab) {
+        quickTab.className = `px-3.5 sm:px-5 py-2 rounded-xl font-arcade text-xs sm:text-sm tracking-wider uppercase cursor-pointer transition ${
+          isQuick
             ? 'bg-gradient-to-b from-orange-500 to-orange-700 text-white shadow'
             : 'text-slate-400 hover:text-white'
         }`;
-        ladderTab.className = `px-4 sm:px-6 py-2 rounded-xl font-arcade text-xs sm:text-sm tracking-wider uppercase cursor-pointer transition ${
+        ladderTab.className = `px-3.5 sm:px-5 py-2 rounded-xl font-arcade text-xs sm:text-sm tracking-wider uppercase cursor-pointer transition ${
           isLadder
             ? 'bg-gradient-to-b from-cyan-500 to-blue-700 text-white shadow'
             : 'text-slate-400 hover:text-white'
         }`;
+        h2hTab.className = `px-3.5 sm:px-5 py-2 rounded-xl font-arcade text-xs sm:text-sm tracking-wider uppercase cursor-pointer transition ${
+          isH2h
+            ? 'bg-gradient-to-b from-emerald-500 to-teal-700 text-white shadow'
+            : 'text-slate-400 hover:text-white'
+        }`;
       }
-      if (quickPanel) quickPanel.classList.toggle('hidden', isLadder);
+      if (quickPanel) quickPanel.classList.toggle('hidden', !isQuick);
       if (ladderPanel) ladderPanel.classList.toggle('hidden', !isLadder);
+      if (h2hPanel) h2hPanel.classList.toggle('hidden', !isH2h);
 
       const pTeam = getTeamById(state.playerTeamId);
       const cTeam = getTeamById(state.cpuTeamId);
@@ -2019,8 +2240,10 @@
       document.getElementById('toggleSoundBtn').textContent = state.soundOn ? 'SFX: ON' : 'SFX: OFF';
 
       renderLadderHubUI();
+      renderH2hLobbyUI();
 
       let ctaText = 'TIP OFF!';
+      let ctaDisabled = false;
       if (isLadder) {
         if (state.savedLadder && !state.savedLadder.completed) {
           ctaText = state.savedLadder.midMatch && state.savedLadder.midMatch.active
@@ -2029,11 +2252,35 @@
         } else {
           ctaText = 'PLAY 1/10';
         }
+      } else if (isH2h) {
+        if (!h2h.roomCode) {
+          ctaText = 'CREATE ROOM CODE!';
+        } else if (h2h.slot === 'host') {
+          if (h2h.guest && h2h.guest.connected) {
+            ctaText = 'TIP OFF 2P MATCH!';
+          } else {
+            ctaText = 'WAITING FOR PLAYER 2...';
+            ctaDisabled = true;
+          }
+        } else {
+          ctaText = 'WAITING FOR HOST...';
+          ctaDisabled = true;
+        }
       }
       const mobBtn = document.getElementById('startMatchBtn');
       const dskBtn = document.getElementById('startMatchBtnDesktop');
-      if (mobBtn) mobBtn.textContent = ctaText;
-      if (dskBtn) dskBtn.textContent = ctaText;
+      if (mobBtn) {
+        mobBtn.textContent = ctaText;
+        mobBtn.disabled = ctaDisabled;
+        mobBtn.classList.toggle('opacity-55', ctaDisabled);
+        mobBtn.classList.toggle('cursor-not-allowed', ctaDisabled);
+      }
+      if (dskBtn) {
+        dskBtn.textContent = ctaText;
+        dskBtn.disabled = ctaDisabled;
+        dskBtn.classList.toggle('opacity-55', ctaDisabled);
+        dskBtn.classList.toggle('cursor-not-allowed', ctaDisabled);
+      }
 
       const menuControlsText = document.getElementById('menuControlsText');
       if (menuControlsText) {
@@ -2161,6 +2408,9 @@
               persistSavedLadder(null);
             }
             state.ladderDraftTeams = buildLadderTeams(state.ladderDifficulty, state.playerTeamId);
+            if (h2h.roomCode && state.mode === 'MENU') {
+              h2hSend({ type: 'h2h:lobby_update', teamId: pickedId });
+            }
           } else {
             state.cpuTeamId = pickedId;
           }
@@ -2235,6 +2485,9 @@
               ...state.savedLadder,
               ostTopic: picked
             });
+          }
+          if (h2h.roomCode && h2h.slot === 'host' && state.mode === 'MENU') {
+            h2hSend({ type: 'h2h:lobby_update', ostTopic: picked });
           }
           savePreferences();
           refreshMenuUI();
@@ -2314,7 +2567,14 @@
 
       const feedbackBox = document.getElementById('mathFeedbackBox');
       feedbackBox.classList.add('hidden');
-      document.getElementById('mathNextBtn').classList.add('hidden');
+      const nextBtn = document.getElementById('mathNextBtn');
+      nextBtn.classList.add('hidden');
+      nextBtn.disabled = false;
+      nextBtn.textContent = 'NEXT / CONTINUE →';
+      const syncBar = document.getElementById('mathSyncBar');
+      if (syncBar) syncBar.classList.add('hidden');
+      const switchTopicBtn = document.getElementById('mathSwitchTopicBtn');
+      if (switchTopicBtn) switchTopicBtn.classList.remove('hidden');
 
       const useSingleColumn = prob.displayChoices.some(c => plainTextLength(c) > 26);
       const grid = document.getElementById('mathChoicesGrid');
@@ -2352,6 +2612,22 @@
     function selectMultipleChoice(selectedIdx, clickedBtn) {
       if (state.mathAnswered) return;
       state.mathAnswered = true;
+
+      if (state.activeMatchMode === 'h2h') {
+        h2h.myChoiceIdx = selectedIdx;
+        document.querySelectorAll('.math-choice-btn').forEach(btn => {
+          btn.disabled = true;
+          btn.classList.remove('hover:bg-slate-800', 'cursor-pointer');
+          if (btn === clickedBtn) {
+            btn.className = 'math-choice-btn w-full min-h-[54px] py-3 px-4 rounded-xl bg-cyan-950/90 border-2 border-cyan-400 text-sm sm:text-base font-semibold text-cyan-100 flex items-center gap-3 cursor-wait text-left justify-start';
+          } else {
+            btn.className = 'math-choice-btn w-full min-h-[54px] py-3 px-4 rounded-xl bg-[#090d18] border-2 border-slate-800 text-sm sm:text-base font-semibold text-slate-500 flex items-center gap-3 opacity-60 cursor-not-allowed text-left justify-start';
+          }
+        });
+        h2hSend({ type: 'h2h:math_answer', choiceIndex: selectedIdx });
+        return;
+      }
+
       state.mathTotal++;
 
       const prob = state.currentProblem;
@@ -2434,6 +2710,19 @@
     }
 
     function resumeFromMathTimeout() {
+      if (state.activeMatchMode === 'h2h') {
+        if (!state.mathAnswered || h2h.myContinued) return;
+        h2h.myContinued = true;
+        const nextBtn = document.getElementById('mathNextBtn');
+        if (nextBtn) {
+          nextBtn.disabled = true;
+          nextBtn.textContent = 'WAITING FOR OPPONENT TO CONTINUE...';
+          nextBtn.classList.add('opacity-70', 'cursor-not-allowed');
+        }
+        h2hSend({ type: 'h2h:math_continue' });
+        return;
+      }
+
       document.getElementById('mathModal').classList.add('hidden');
       if (state.forfeitLoss) {
         state.pendingQuarterEnd = false;
@@ -2565,6 +2854,7 @@
 
     function launchCurrentMatch(midMatchSnapshot = null) {
       const snap = midMatchSnapshot && midMatchSnapshot.active ? midMatchSnapshot : null;
+      state.winReportedForMatch = false;
       state.quarter = snap ? snap.quarter : 1;
       state.clock = snap ? snap.clock : CONFIG.QUARTER_DURATION;
       state.mathTimer = snap ? snap.mathTimer : CONFIG.MATH_INTERVAL;
@@ -2735,6 +3025,18 @@
     }
 
     function startMatch() {
+      if (state.gameType === 'h2h') {
+        if (!h2h.roomCode) {
+          sendH2hRoomCreate();
+          return;
+        }
+        if (h2h.slot === 'host' && h2h.guest && h2h.guest.connected) {
+          h2hSend({ type: 'h2h:start' });
+        } else {
+          showH2hError('Share your room code and wait for Player 2 to enter it before tipping off.');
+        }
+        return;
+      }
       if (state.gameType === 'ladder') {
         if (state.savedLadder && !state.savedLadder.completed) {
           resumeSavedLadder();
@@ -2768,7 +3070,10 @@
 
       const ladderTag = document.getElementById('hudLadderTag');
       if (ladderTag) {
-        if (state.activeMatchMode === 'ladder' && state.savedLadder) {
+        if (state.activeMatchMode === 'h2h') {
+          ladderTag.textContent = `2P H2H • ROOM ${h2h.roomCode}`;
+          ladderTag.classList.remove('hidden');
+        } else if (state.activeMatchMode === 'ladder' && state.savedLadder) {
           const rNum = state.savedLadder.currentIndex + 1;
           const dLbl = (LADDER_DIFF_META[state.savedLadder.difficulty] || LADDER_DIFF_META.allstar).label;
           if (state.savedLadder.difficulty === 'legend' && rNum === 9) {
@@ -2788,6 +3093,7 @@
       const topicBtn = document.getElementById('hudTopicBtn');
       if (topicBtn) {
         topicBtn.textContent = `TOPIC: ${topicMeta.shortTitle.toUpperCase()}`;
+        topicBtn.classList.toggle('hidden', state.activeMatchMode === 'h2h');
       }
 
       const pFoulsEl = document.getElementById('hudPlayerFouls');
@@ -2835,6 +3141,10 @@
     // =========================================================================
     function handlePlayerAction(action) {
       if (state.mode !== 'PLAYING') return;
+      if (state.activeMatchMode === 'h2h') {
+        h2hSend({ type: 'h2h:action', action });
+        return;
+      }
       const me = state.players[state.controlledIdx];
       if (!me || me.knockdownTimer > 0) return;
 
@@ -3688,6 +3998,10 @@
       document.getElementById('statMath').textContent = `${state.mathCorrect} / ${state.mathTotal}`;
 
       if (secBtn) secBtn.classList.add('hidden');
+      const periodSyncBar = document.getElementById('periodSyncBar');
+      if (periodSyncBar) periodSyncBar.classList.add('hidden');
+      btn.disabled = false;
+      btn.classList.remove('opacity-70', 'cursor-not-allowed');
 
       if (state.quarter < 4) {
         state.mode = 'PERIOD_BREAK';
@@ -3702,6 +4016,9 @@
       } else {
         state.mode = 'GAME_OVER';
         const won = state.playerScore > state.cpuScore;
+        if (won) {
+          reportMatchWinToParent();
+        }
 
         if (state.activeMatchMode === 'ladder' && state.savedLadder) {
           const prev = state.savedLadder;
@@ -3930,7 +4247,10 @@
       const s = CONFIG.PLAYER_SCALE * (p.heightScale || 1.0);
       const groundY = p.y;
       const bodyY = p.y - p.z * 0.88;
-      const isControlled = p.side === 'player' && idx === state.controlledIdx;
+      const isH2h = state.activeMatchMode === 'h2h';
+      const isControlled = isH2h ? idx === state.controlledIdx : (p.side === 'player' && idx === state.controlledIdx);
+      const oppControlledIdx = h2h.slot === 'host' ? h2h.controlledIdxGuest : h2h.controlledIdxHost;
+      const isOppControlled = isH2h && idx === oppControlledIdx;
       const teamStreak = p.side === 'player' ? state.playerStreak : state.cpuStreak;
       const isOnFire = teamStreak >= CONFIG.ON_FIRE_REQ;
 
@@ -3944,6 +4264,12 @@
         ctx.lineWidth = 3;
         ctx.beginPath();
         ctx.ellipse(p.x, groundY + 4, 26 * s, 12 * s, 0, 0, Math.PI * 2);
+        ctx.stroke();
+      } else if (isOppControlled) {
+        ctx.strokeStyle = '#fb7185';
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.ellipse(p.x, groundY + 4, 25 * s, 11 * s, 0, 0, Math.PI * 2);
         ctx.stroke();
       }
 
@@ -4043,12 +4369,13 @@
 
       ctx.restore();
 
-      ctx.fillStyle = isControlled ? '#38bdf8' : 'rgba(255,255,255,0.88)';
+      ctx.fillStyle = isControlled ? '#38bdf8' : (isOppControlled ? '#fda4af' : 'rgba(255,255,255,0.88)');
       ctx.font = '800 11px Inter, sans-serif';
       ctx.textAlign = 'center';
       const lastName = p.name.split(' ').pop().toUpperCase();
-      const foulTag = p.side === 'player' && p.fouls > 0 ? ` [${p.fouls}F]` : '';
-      ctx.fillText(`${lastName}${foulTag}`, p.x, bodyY - 86 * s);
+      const foulTag = (p.side === 'player' || isH2h) && p.fouls > 0 ? ` [${p.fouls}F]` : '';
+      const youPrefix = isControlled && isH2h ? 'YOU • ' : '';
+      ctx.fillText(`${youPrefix}${lastName}${foulTag}`, p.x, bodyY - 86 * s);
     }
 
     function renderBall() {
@@ -4154,16 +4481,24 @@
       updateTouchControlsVisibility();
 
       if (state.mode === 'PLAYING') {
-        updatePhysics(dt);
+        if (state.activeMatchMode === 'h2h') {
+          updateH2hVisualFrame(dt, timestamp);
+        } else {
+          updatePhysics(dt);
+        }
       }
       render();
       requestAnimationFrame(gameLoop);
     }
 
     window.addEventListener('keydown', (e) => {
-      if (document.activeElement && document.activeElement.id === 'teamSearchInput') {
-        if (e.code === 'Escape') {
+      const activeEl = document.activeElement;
+      if (activeEl && (activeEl.tagName === 'INPUT' || activeEl.tagName === 'TEXTAREA')) {
+        if (e.code === 'Escape' && activeEl.id === 'teamSearchInput') {
           document.getElementById('teamSelectModal').classList.add('hidden');
+        }
+        if (e.code === 'Enter' && activeEl.id === 'h2hJoinCodeInput') {
+          sendH2hRoomJoin();
         }
         return;
       }
@@ -4308,14 +4643,951 @@
       });
     }
 
+    // =========================================================================
+    // 11B. HEAD-TO-HEAD (2-PLAYER ONLINE) WEBSOCKET CLIENT & SYNC
+    // =========================================================================
+    function getDefaultH2hName() {
+      const inputEl = document.getElementById('h2hPlayerNameInput');
+      const typed = inputEl ? inputEl.value.trim() : '';
+      if (typed) return typed.slice(0, 24);
+      if (state.studentFirstName) return state.studentFirstName.slice(0, 24);
+      return h2h.slot === 'guest' ? 'Player 2' : 'Player 1';
+    }
+
+    function showH2hError(message) {
+      const box = document.getElementById('h2hErrorBox');
+      const text = document.getElementById('h2hErrorText');
+      if (!box || !text) return;
+      text.textContent = message || 'Head-to-Head connection notice.';
+      box.classList.remove('hidden');
+    }
+
+    function hideH2hError() {
+      const box = document.getElementById('h2hErrorBox');
+      if (box) box.classList.add('hidden');
+    }
+
+    function h2hSend(payload) {
+      if (!h2h.ws || h2h.ws.readyState !== 1) return false;
+      try {
+        h2h.ws.send(JSON.stringify(payload));
+        return true;
+      } catch (err) {
+        return false;
+      }
+    }
+
+    function resetH2hRoomState(closeSocket = false) {
+      if (closeSocket && h2h.ws) {
+        try {
+          h2h.ws.onclose = null;
+          h2h.ws.onerror = null;
+          h2h.ws.onmessage = null;
+          h2h.ws.close();
+        } catch (err) {}
+        h2h.ws = null;
+        h2h.connected = false;
+      }
+      h2h.roomCode = '';
+      h2h.slot = null;
+      h2h.host = null;
+      h2h.guest = null;
+      h2h.myChoiceIdx = null;
+      h2h.myContinued = false;
+      h2h.periodContinued = { host: false, guest: false };
+      h2h.myPeriodContinued = false;
+      h2h.rematchReady = { host: false, guest: false };
+      h2h.myRematchRequested = false;
+      h2h.lastInputSig = '';
+      h2h.lastInputSentAt = 0;
+    }
+
+    function leaveH2hRoom(notifyServer = true) {
+      if (notifyServer && h2h.ws && h2h.ws.readyState === 1) {
+        h2hSend({ type: 'h2h:leave' });
+      }
+      resetH2hRoomState(false);
+
+      if (state.activeMatchMode === 'h2h' && state.mode !== 'MENU') {
+        state.mode = 'MENU';
+        state.activeMatchMode = 'quick';
+        state.gameType = 'h2h';
+        resetTouchInputs();
+        document.getElementById('mathModal').classList.add('hidden');
+        document.getElementById('periodModal').classList.add('hidden');
+        document.getElementById('pauseModal').classList.add('hidden');
+        document.getElementById('topHud').classList.add('hidden');
+        document.getElementById('bottomControlsBar').classList.add('hidden');
+        document.getElementById('menuOverlay').classList.remove('hidden');
+        updateTouchControlsVisibility();
+      }
+      refreshMenuUI();
+    }
+
+    function renderH2hLobbyUI() {
+      const myTeam = getTeamById(state.playerTeamId);
+      const myBadge = document.getElementById('h2hMyBadge');
+      const myNameEl = document.getElementById('h2hMyTeamName');
+      if (myBadge) {
+        myBadge.textContent = myTeam.id;
+        myBadge.style.background = myTeam.primary;
+      }
+      if (myNameEl) {
+        myNameEl.textContent = `${myTeam.city} ${myTeam.name}`.toUpperCase();
+      }
+
+      const activeTopicId = h2h.roomCode ? (h2h.ostTopic || 'ALL') : state.ostTopic;
+      const topicMeta = getTopicMeta(activeTopicId);
+      const topicLbl = document.getElementById('h2hTopicLabel');
+      if (topicLbl) topicLbl.textContent = topicMeta.shortTitle.toUpperCase();
+
+      const topicBtn = document.getElementById('h2hTopicBtn');
+      if (topicBtn) {
+        const guestLocked = Boolean(h2h.roomCode && h2h.slot === 'guest');
+        topicBtn.disabled = guestLocked;
+        topicBtn.textContent = guestLocked ? 'HOST' : 'PICK';
+        topicBtn.classList.toggle('opacity-50', guestLocked);
+        topicBtn.classList.toggle('cursor-not-allowed', guestLocked);
+      }
+
+      const setupView = document.getElementById('h2hSetupView');
+      const lobbyView = document.getElementById('h2hLobbyView');
+      if (!setupView || !lobbyView) return;
+
+      if (!h2h.roomCode) {
+        setupView.classList.remove('hidden');
+        lobbyView.classList.add('hidden');
+        return;
+      }
+
+      setupView.classList.add('hidden');
+      lobbyView.classList.remove('hidden');
+
+      const codeDisplay = document.getElementById('h2hRoomCodeDisplay');
+      if (codeDisplay) codeDisplay.textContent = h2h.roomCode;
+
+      const hostData = h2h.host || { name: h2h.hostName, teamId: h2h.hostTeamId, connected: true };
+      const hostTeam = getTeamById(hostData.teamId || 'LAL');
+      const hostBadge = document.getElementById('h2hLobbyHostBadge');
+      if (hostBadge) {
+        hostBadge.textContent = hostTeam.id;
+        hostBadge.style.background = hostTeam.primary;
+      }
+      const hostName = document.getElementById('h2hLobbyHostName');
+      if (hostName) hostName.textContent = hostData.name || 'Player 1';
+      const hostTeamEl = document.getElementById('h2hLobbyHostTeam');
+      if (hostTeamEl) hostTeamEl.textContent = `${hostTeam.city} ${hostTeam.name}`;
+      const hostYou = document.getElementById('h2hLobbyHostYou');
+      if (hostYou) hostYou.classList.toggle('hidden', h2h.slot !== 'host');
+
+      const guestBadge = document.getElementById('h2hLobbyGuestBadge');
+      const guestName = document.getElementById('h2hLobbyGuestName');
+      const guestTeamEl = document.getElementById('h2hLobbyGuestTeam');
+      const guestYou = document.getElementById('h2hLobbyGuestYou');
+      const guestStatus = document.getElementById('h2hLobbyGuestStatus');
+
+      if (h2h.guest && h2h.guest.connected) {
+        const gTeam = getTeamById(h2h.guest.teamId || 'BOS');
+        if (guestBadge) {
+          guestBadge.textContent = gTeam.id;
+          guestBadge.style.background = gTeam.primary;
+        }
+        if (guestName) {
+          guestName.textContent = h2h.guest.name || 'Player 2';
+          guestName.classList.remove('text-slate-300');
+          guestName.classList.add('text-white');
+        }
+        if (guestTeamEl) guestTeamEl.textContent = `${gTeam.city} ${gTeam.name}`;
+        if (guestYou) guestYou.classList.toggle('hidden', h2h.slot !== 'guest');
+        if (guestStatus) {
+          guestStatus.textContent = 'READY';
+          guestStatus.className = 'px-2 py-1 rounded-lg bg-emerald-950 border border-emerald-500/50 font-arcade text-[10px] text-emerald-300 shrink-0';
+        }
+      } else {
+        if (guestBadge) {
+          guestBadge.textContent = '?';
+          guestBadge.style.background = '#334155';
+        }
+        if (guestName) {
+          guestName.textContent = 'Waiting for opponent...';
+          guestName.classList.remove('text-white');
+          guestName.classList.add('text-slate-300');
+        }
+        if (guestTeamEl) guestTeamEl.textContent = 'Share the room code above';
+        if (guestYou) guestYou.classList.add('hidden');
+        if (guestStatus) {
+          guestStatus.textContent = 'WAITING';
+          guestStatus.className = 'px-2 py-1 rounded-lg bg-amber-950/70 border border-amber-500/50 font-arcade text-[10px] text-amber-300 shrink-0';
+        }
+      }
+
+      const infoEl = document.getElementById('h2hLobbyMatchInfo');
+      if (infoEl) {
+        infoEl.textContent = `OST Topic: ${topicMeta.title} • Simultaneous Math Timeouts (both players answer & click Continue)`;
+      }
+    }
+
+    function ensureH2hSocket() {
+      if (h2h.ws && h2h.ws.readyState === 1) {
+        return Promise.resolve(h2h.ws);
+      }
+      if (h2h.ws && h2h.ws.readyState === 0) {
+        return new Promise((resolve, reject) => {
+          const existing = h2h.ws;
+          const onOpen = () => {
+            cleanup();
+            resolve(existing);
+          };
+          const onErr = () => {
+            cleanup();
+            reject(new Error('Could not connect to Head-to-Head server.'));
+          };
+          const cleanup = () => {
+            existing.removeEventListener('open', onOpen);
+            existing.removeEventListener('error', onErr);
+          };
+          existing.addEventListener('open', onOpen);
+          existing.addEventListener('error', onErr);
+        });
+      }
+
+      return new Promise((resolve, reject) => {
+        const wsProto = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+        const wsUrl = `${wsProto}//${window.location.host}/ws/h2h`;
+        let settled = false;
+        const socket = new WebSocket(wsUrl);
+        h2h.ws = socket;
+
+        socket.onopen = () => {
+          h2h.connected = true;
+          settled = true;
+          resolve(socket);
+        };
+
+        socket.onmessage = (event) => {
+          let msg;
+          try {
+            msg = JSON.parse(event.data);
+          } catch (err) {
+            return;
+          }
+          if (msg && typeof msg === 'object') {
+            handleH2hServerMessage(msg);
+          }
+        };
+
+        socket.onerror = () => {
+          if (!settled) {
+            settled = true;
+            reject(new Error('Unable to reach the Head-to-Head game server.'));
+          }
+        };
+
+        socket.onclose = () => {
+          const hadRoom = Boolean(h2h.roomCode || state.activeMatchMode === 'h2h');
+          h2h.connected = false;
+          if (h2h.ws === socket) h2h.ws = null;
+          if (hadRoom) {
+            resetH2hRoomState(false);
+            if (state.activeMatchMode === 'h2h' && state.mode !== 'MENU') {
+              state.mode = 'MENU';
+              state.activeMatchMode = 'quick';
+              state.gameType = 'h2h';
+              resetTouchInputs();
+              document.getElementById('mathModal').classList.add('hidden');
+              document.getElementById('periodModal').classList.add('hidden');
+              document.getElementById('pauseModal').classList.add('hidden');
+              document.getElementById('topHud').classList.add('hidden');
+              document.getElementById('bottomControlsBar').classList.add('hidden');
+              document.getElementById('menuOverlay').classList.remove('hidden');
+              updateTouchControlsVisibility();
+            }
+            showH2hError('Connection to the Head-to-Head arena closed.');
+            refreshMenuUI();
+          }
+        };
+      });
+    }
+
+    async function sendH2hRoomCreate() {
+      hideH2hError();
+      try {
+        await ensureH2hSocket();
+        h2hSend({
+          type: 'h2h:create',
+          playerName: getDefaultH2hName(),
+          teamId: state.playerTeamId,
+          ostTopic: state.ostTopic
+        });
+      } catch (err) {
+        showH2hError(err && err.message ? err.message : 'Unable to create room.');
+      }
+    }
+
+    async function sendH2hRoomJoin() {
+      hideH2hError();
+      const inputEl = document.getElementById('h2hJoinCodeInput');
+      const code = inputEl ? inputEl.value.trim().toUpperCase().replace(/[^A-Z0-9]/g, '') : '';
+      if (inputEl) inputEl.value = code;
+      if (code.length < 4) {
+        showH2hError('Enter the 6-character room code from Player 1 first.');
+        return;
+      }
+      try {
+        await ensureH2hSocket();
+        h2hSend({
+          type: 'h2h:join',
+          roomCode: code,
+          playerName: getDefaultH2hName(),
+          teamId: state.playerTeamId
+        });
+      } catch (err) {
+        showH2hError(err && err.message ? err.message : 'Unable to join room.');
+      }
+    }
+
+    function playH2hTone(tone) {
+      if (!tone) return;
+      switch (tone) {
+        case 'tipoff':
+          playTone(520, 'triangle', 0.22, 0.16, 780);
+          break;
+        case 'switch':
+          playTone(460, 'sine', 0.07, 0.09, 600);
+          break;
+        case 'pass':
+          playTone(340, 'sine', 0.08, 0.08, 480);
+          break;
+        case 'oop':
+          playTone(480, 'sine', 0.14, 0.12, 760);
+          break;
+        case 'steal_swipe':
+          playTone(210, 'triangle', 0.08, 0.09, 130);
+          break;
+        case 'steal_hit':
+          playTone(620, 'square', 0.12, 0.12, 880);
+          break;
+        case 'jump':
+          playTone(300, 'triangle', 0.1, 0.09, 460);
+          break;
+        case 'dunk_launch':
+          playTone(260, 'sawtooth', 0.22, 0.11, 520);
+          break;
+        case 'dunk_make':
+          playTone(130, 'sawtooth', 0.34, 0.2, 65);
+          playTone(523.25, 'triangle', 0.18, 0.14, 784);
+          break;
+        case 'swish':
+          playTone(660, 'sine', 0.16, 0.13, 920);
+          break;
+        case 'brick':
+          playTone(170, 'triangle', 0.14, 0.12, 95);
+          break;
+        case 'block':
+          playTone(190, 'square', 0.16, 0.15, 85);
+          break;
+        case 'resume':
+          playTone(540, 'sine', 0.14, 0.12, 760);
+          break;
+        default:
+          break;
+      }
+    }
+
+    function applyH2hSnapshot(msg) {
+      if (typeof msg.quarter === 'number') state.quarter = msg.quarter;
+      if (typeof msg.clock === 'number') state.clock = msg.clock;
+      if (typeof msg.mathTimer === 'number') state.mathTimer = msg.mathTimer;
+      if (typeof msg.playerScore === 'number') state.playerScore = msg.playerScore;
+      if (typeof msg.cpuScore === 'number') state.cpuScore = msg.cpuScore;
+      if (typeof msg.playerTurbo === 'number') state.playerTurbo = msg.playerTurbo;
+      if (typeof msg.cpuTurbo === 'number') state.cpuTurbo = msg.cpuTurbo;
+      if (typeof msg.playerStreak === 'number') state.playerStreak = msg.playerStreak;
+      if (typeof msg.cpuStreak === 'number') state.cpuStreak = msg.cpuStreak;
+      if (typeof msg.rimFlexLeft === 'number') state.rimFlexLeft = msg.rimFlexLeft;
+      if (typeof msg.rimFlexRight === 'number') state.rimFlexRight = msg.rimFlexRight;
+      if (typeof msg.shakeTimer === 'number') state.shakeTimer = msg.shakeTimer;
+
+      if (typeof msg.controlledIdxHost === 'number') h2h.controlledIdxHost = msg.controlledIdxHost;
+      if (typeof msg.controlledIdxGuest === 'number') h2h.controlledIdxGuest = msg.controlledIdxGuest;
+      state.controlledIdx = h2h.slot === 'guest' ? h2h.controlledIdxGuest : h2h.controlledIdxHost;
+
+      if (Array.isArray(msg.players) && msg.players.length === 4) {
+        if (state.players.length !== 4) {
+          const hTeam = getTeamById(h2h.hostTeamId);
+          const gTeam = getTeamById(h2h.guestTeamId);
+          state.players = [
+            createPlayerEntity(hTeam.players[0], hTeam, 'player', 0, 440, 315),
+            createPlayerEntity(hTeam.players[1], hTeam, 'player', 1, 390, 445),
+            createPlayerEntity(gTeam.players[0], gTeam, 'cpu', 0, 840, 315),
+            createPlayerEntity(gTeam.players[1], gTeam, 'cpu', 1, 890, 445)
+          ];
+        }
+        msg.players.forEach((sp, i) => {
+          const target = state.players[i];
+          if (!target) return;
+          target.x = sp.x;
+          target.y = sp.y;
+          target.z = sp.z;
+          target.vx = sp.vx;
+          target.vy = sp.vy;
+          target.facing = sp.facing;
+          target.runPhase = sp.runPhase;
+          target.dunkType = sp.dunkType;
+          target.dunkTimer = sp.dunkTimer;
+          target.blockingTimer = sp.blockingTimer;
+          target.swatSwing = sp.swatSwing;
+          target.knockdownTimer = sp.knockdownTimer;
+          target.fouls = sp.fouls;
+          target.fouledOut = sp.fouledOut;
+        });
+      }
+
+      if (msg.ball) {
+        Object.assign(state.ball, msg.ball);
+      }
+
+      updateHud();
+    }
+
+    function renderMathSyncBar() {
+      const bar = document.getElementById('mathSyncBar');
+      const hostNameEl = document.getElementById('mathSyncHostName');
+      const hostStateEl = document.getElementById('mathSyncHostState');
+      const guestNameEl = document.getElementById('mathSyncGuestName');
+      const guestStateEl = document.getElementById('mathSyncGuestState');
+      if (!bar || !hostNameEl || !hostStateEl || !guestNameEl || !guestStateEl) return;
+
+      bar.classList.remove('hidden');
+      hostNameEl.textContent = `${h2h.hostName}:`;
+      guestNameEl.textContent = `${h2h.guestName}:`;
+
+      const formatSlotStatus = (answered, continued) => {
+        if (continued) return { text: 'Ready! ✓', cls: 'font-extrabold text-emerald-300' };
+        if (answered) return { text: 'Answered • Click Continue', cls: 'font-bold text-cyan-300' };
+        return { text: 'Answering...', cls: 'font-bold text-amber-300' };
+      };
+
+      const hs = formatSlotStatus(h2h.mathStatus.hostAnswered, h2h.mathStatus.hostContinued);
+      const gs = formatSlotStatus(h2h.mathStatus.guestAnswered, h2h.mathStatus.guestContinued);
+
+      hostStateEl.textContent = hs.text;
+      hostStateEl.className = hs.cls;
+      guestStateEl.textContent = gs.text;
+      guestStateEl.className = gs.cls;
+    }
+
+    function renderPeriodSyncBar(mode = 'period') {
+      const bar = document.getElementById('periodSyncBar');
+      const hostEl = document.getElementById('periodSyncHost');
+      const guestEl = document.getElementById('periodSyncGuest');
+      if (!bar || !hostEl || !guestEl) return;
+
+      bar.classList.remove('hidden');
+      if (mode === 'rematch') {
+        hostEl.textContent = `${h2h.hostName}: ${h2h.rematchReady.host ? 'Rematch Ready ✓' : 'Deciding...'}`;
+        guestEl.textContent = `${h2h.guestName}: ${h2h.rematchReady.guest ? 'Rematch Ready ✓' : 'Deciding...'}`;
+      } else {
+        hostEl.textContent = `${h2h.hostName}: ${h2h.periodContinued.host ? 'Ready ✓' : 'Waiting...'}`;
+        guestEl.textContent = `${h2h.guestName}: ${h2h.periodContinued.guest ? 'Ready ✓' : 'Waiting...'}`;
+      }
+    }
+
+    function renderH2hMathStart(msg) {
+      const prob = msg.problem;
+      if (!prob) return;
+
+      state.mode = 'MATH_TIMEOUT';
+      state.mathAnswered = false;
+      state.currentProblem = prob;
+      h2h.myChoiceIdx = null;
+      h2h.myContinued = false;
+      h2h.mathStatus = msg.status || {
+        hostAnswered: false,
+        hostContinued: false,
+        guestAnswered: false,
+        guestContinued: false
+      };
+
+      Object.keys(keys).forEach(k => { keys[k] = false; });
+      resetTouchInputs();
+
+      const topicMeta = getTopicMeta(prob.topic);
+      document.getElementById('mathModalTopicTitle').textContent = topicMeta.title.toUpperCase();
+      document.getElementById('mathModalCounterBadge').textContent = `${prob.id} • 2P TIMEOUT`;
+      document.getElementById('mathProblemExpr').innerHTML = formatMathHTML(prob.prompt);
+
+      const visualEl = document.getElementById('mathVisualContainer');
+      if (prob.visual) {
+        visualEl.innerHTML = renderVisualHTML(prob.visual);
+        visualEl.classList.remove('hidden');
+      } else {
+        visualEl.innerHTML = '';
+        visualEl.classList.add('hidden');
+      }
+
+      document.getElementById('mathFeedbackBox').classList.add('hidden');
+      const nextBtn = document.getElementById('mathNextBtn');
+      nextBtn.classList.add('hidden');
+      nextBtn.disabled = false;
+      nextBtn.classList.remove('opacity-70', 'cursor-not-allowed');
+      nextBtn.textContent = 'CONTINUE (READY UP) →';
+
+      const switchTopicBtn = document.getElementById('mathSwitchTopicBtn');
+      if (switchTopicBtn) switchTopicBtn.classList.add('hidden');
+
+      renderMathSyncBar();
+
+      const useSingleColumn = prob.displayChoices.some(c => plainTextLength(c) > 26);
+      const grid = document.getElementById('mathChoicesGrid');
+      grid.className = useSingleColumn
+        ? 'grid grid-cols-1 gap-2.5 mb-4'
+        : 'grid grid-cols-1 sm:grid-cols-2 gap-2.5 mb-4';
+
+      const letters = ['A', 'B', 'C', 'D'];
+      grid.innerHTML = prob.displayChoices.map((choice, idx) => `
+        <button
+          data-choice-idx="${idx}"
+          class="math-choice-btn w-full min-h-[54px] py-3 px-4 rounded-xl bg-[#0e1526] hover:bg-slate-800 border-2 border-slate-700 text-sm sm:text-base font-semibold text-white transition cursor-pointer flex items-center gap-3 ${useSingleColumn ? 'text-left justify-start' : 'justify-center text-center'}"
+        >
+          <span class="px-2 py-0.5 rounded-md bg-slate-800 text-amber-300 font-arcade text-xs shrink-0">${letters[idx]}</span>
+          <span class="math-prose">${formatMathHTML(choice)}</span>
+        </button>
+      `).join('');
+
+      grid.querySelectorAll('.math-choice-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          if (state.mathAnswered) return;
+          selectMultipleChoice(Number(btn.dataset.choiceIdx), btn);
+        });
+      });
+
+      document.getElementById('pauseModal').classList.add('hidden');
+      document.getElementById('mathModal').classList.remove('hidden');
+      updateTouchControlsVisibility();
+      playTone(440, 'triangle', 0.16, 0.14, 660);
+    }
+
+    function renderH2hMathFeedback(msg) {
+      const prob = state.currentProblem;
+      if (!prob) return;
+
+      const isCorrect = Boolean(msg.isCorrect);
+      const correctIdx = Number(msg.displayCorrectIndex);
+      const myIdx = Number(msg.choiceIndex);
+      const useSingleColumn = prob.displayChoices.some(c => plainTextLength(c) > 26);
+      const alignClass = useSingleColumn ? 'text-left justify-start' : 'justify-center text-center';
+
+      document.querySelectorAll('.math-choice-btn').forEach(btn => {
+        btn.disabled = true;
+        btn.classList.remove('hover:bg-slate-800', 'cursor-pointer', 'cursor-wait');
+        const idx = Number(btn.dataset.choiceIdx);
+        if (idx === correctIdx) {
+          btn.className = `math-choice-btn w-full min-h-[54px] py-3 px-4 rounded-xl bg-emerald-950/90 border-2 border-emerald-400 text-sm sm:text-base font-semibold text-emerald-200 flex items-center gap-3 cursor-not-allowed ${alignClass}`;
+        } else if (idx === myIdx && !isCorrect) {
+          btn.className = `math-choice-btn w-full min-h-[54px] py-3 px-4 rounded-xl bg-rose-950/90 border-2 border-rose-500 text-sm sm:text-base font-semibold text-rose-200 flex items-center gap-3 cursor-not-allowed ${alignClass}`;
+        } else {
+          btn.className = `math-choice-btn w-full min-h-[54px] py-3 px-4 rounded-xl bg-[#090d18] border-2 border-slate-800 text-sm sm:text-base font-semibold text-slate-500 flex items-center gap-3 opacity-60 cursor-not-allowed ${alignClass}`;
+        }
+      });
+
+      const feedbackBox = document.getElementById('mathFeedbackBox');
+      feedbackBox.classList.remove('hidden');
+      const correctFormatted = formatMathHTML(prob.displayChoices[correctIdx] || '');
+
+      if (isCorrect) {
+        feedbackBox.className = 'math-prose rounded-xl p-3.5 border border-emerald-500/60 bg-emerald-950/70 text-emerald-200 text-sm font-semibold mb-3';
+        feedbackBox.innerHTML = `<strong>SWISH!</strong> ${escapeHtml(msg.explanation || '')} <strong>Full Turbo &amp; Streak Boost earned!</strong>`;
+        playTone(523.25, 'sine', 0.14, 0.16, 783.99);
+      } else {
+        feedbackBox.className = 'math-prose rounded-xl p-3.5 border border-rose-500/60 bg-rose-950/70 text-rose-200 text-sm font-semibold mb-3';
+        feedbackBox.innerHTML = `<strong>BRICK!</strong> Correct answer: ${correctFormatted} — ${escapeHtml(msg.explanation || '')} <span class="text-rose-300 font-bold">${escapeHtml(msg.foulMsg || '')}</span>`;
+        playTone(170, 'sawtooth', 0.25, 0.15, 110);
+      }
+
+      const nextBtn = document.getElementById('mathNextBtn');
+      nextBtn.disabled = false;
+      nextBtn.classList.remove('hidden', 'opacity-70', 'cursor-not-allowed');
+      nextBtn.textContent = 'CONTINUE (READY UP) →';
+
+      try {
+        if (window.parent && window.parent !== window) {
+          window.parent.postMessage({
+            type: 'OST_ANSWER_RECORDED',
+            topicId: msg.topic || prob.topic,
+            selectedTopicMode: state.ostTopic,
+            questionId: msg.questionId || prob.id,
+            isCorrect
+          }, window.location.origin);
+        }
+      } catch (e) {}
+    }
+
+    function renderH2hPeriodModal(msg) {
+      document.getElementById('mathModal').classList.add('hidden');
+      document.getElementById('pauseModal').classList.add('hidden');
+      state.mathAnswered = false;
+      h2h.myChoiceIdx = null;
+      h2h.myContinued = false;
+      h2h.myPeriodContinued = false;
+      h2h.myRematchRequested = false;
+      h2h.periodContinued = {
+        host: Boolean(msg.hostContinued),
+        guest: Boolean(msg.guestContinued)
+      };
+      h2h.rematchReady = { host: false, guest: false };
+
+      state.playerScore = msg.playerScore;
+      state.cpuScore = msg.cpuScore;
+
+      const pTeam = getTeamById(h2h.hostTeamId);
+      const cTeam = getTeamById(h2h.guestTeamId);
+      const myStats = h2h.slot === 'guest' ? msg.guestStats : msg.hostStats;
+
+      document.getElementById('periodPlayerName').textContent =
+        `${pTeam.name.toUpperCase()}${h2h.slot === 'host' ? ' (YOU)' : ''}`;
+      document.getElementById('periodCpuName').textContent =
+        `${cTeam.name.toUpperCase()}${h2h.slot === 'guest' ? ' (YOU)' : ''}`;
+      document.getElementById('periodPlayerScore').textContent = msg.playerScore;
+      document.getElementById('periodCpuScore').textContent = msg.cpuScore;
+      document.getElementById('statDunks').textContent = myStats ? myStats.dunks : 0;
+      document.getElementById('statBlocks').textContent = myStats ? myStats.blocks : 0;
+      document.getElementById('statMath').textContent = myStats ? `${myStats.mathCorrect} / ${myStats.mathTotal}` : '0 / 0';
+
+      const modal = document.getElementById('periodModal');
+      const badge = document.getElementById('periodBadge');
+      const title = document.getElementById('periodTitle');
+      const btn = document.getElementById('periodContinueBtn');
+      const secBtn = document.getElementById('periodSecondaryBtn');
+      const syncBar = document.getElementById('periodSyncBar');
+
+      btn.disabled = false;
+      btn.classList.remove('opacity-70', 'cursor-not-allowed');
+
+      if (msg.phase === 'PERIOD_BREAK') {
+        state.mode = 'PERIOD_BREAK';
+        badge.textContent = msg.quarter <= 4 ? `2P H2H • END OF QUARTER ${msg.quarter}` : '2P H2H • OVERTIME BREAK';
+        title.textContent = msg.quarter === 2 ? 'HALFTIME REPORT' : (msg.quarter >= 4 ? 'OVERTIME SHOWDOWN' : 'QUARTER BREAK');
+        btn.textContent = msg.quarter < 4 ? `CONTINUE TO QUARTER ${msg.quarter + 1}` : 'CONTINUE TO OVERTIME';
+        if (secBtn) secBtn.classList.add('hidden');
+        renderPeriodSyncBar('period');
+      } else {
+        state.mode = 'GAME_OVER';
+        const didIWin = msg.winner === h2h.slot;
+        const didITie = msg.winner === 'tie';
+        if (didIWin) {
+          reportMatchWinToParent();
+        }
+        badge.textContent = msg.isForfeit
+          ? `2P H2H • FORFEIT FINISH (${h2h.roomCode})`
+          : `2P H2H • FINAL BUZZER (${h2h.roomCode})`;
+        title.textContent = didIWin ? 'VICTORY! YOU WIN!' : (didITie ? 'DRAW GAME!' : 'OPPONENT TAKES IT!');
+        btn.textContent = 'PLAY REMATCH';
+        if (secBtn) {
+          secBtn.classList.remove('hidden');
+          secBtn.textContent = 'LEAVE ROOM & EXIT';
+        }
+        if (syncBar) syncBar.classList.add('hidden');
+        if (didIWin) {
+          playTone(523.25, 'sine', 0.35, 0.16, 783.99);
+        } else {
+          playTone(220, 'sawtooth', 0.35, 0.15, 130);
+        }
+      }
+
+      modal.classList.remove('hidden');
+      updateTouchControlsVisibility();
+    }
+
+    function handleH2hServerMessage(msg) {
+      switch (msg.type) {
+        case 'h2h:error':
+          showH2hError(msg.message);
+          break;
+
+        case 'h2h:joined':
+          hideH2hError();
+          h2h.roomCode = msg.roomCode;
+          h2h.slot = msg.slot;
+          state.gameType = 'h2h';
+          refreshMenuUI();
+          break;
+
+        case 'h2h:lobby_state':
+          h2h.roomCode = msg.roomCode;
+          h2h.ostTopic = msg.ostTopic || 'ALL';
+          h2h.host = msg.host || null;
+          h2h.guest = msg.guest || null;
+          if (msg.host) {
+            h2h.hostName = msg.host.name || 'Player 1';
+            h2h.hostTeamId = msg.host.teamId || 'LAL';
+          }
+          if (msg.guest) {
+            h2h.guestName = msg.guest.name || 'Player 2';
+            h2h.guestTeamId = msg.guest.teamId || 'BOS';
+          }
+          refreshMenuUI();
+          break;
+
+        case 'h2h:opponent_left':
+          if (state.activeMatchMode === 'h2h' && state.mode !== 'MENU') {
+            resetH2hRoomState(false);
+            state.mode = 'MENU';
+            state.activeMatchMode = 'quick';
+            state.gameType = 'h2h';
+            resetTouchInputs();
+            document.getElementById('mathModal').classList.add('hidden');
+            document.getElementById('periodModal').classList.add('hidden');
+            document.getElementById('pauseModal').classList.add('hidden');
+            document.getElementById('topHud').classList.add('hidden');
+            document.getElementById('bottomControlsBar').classList.add('hidden');
+            document.getElementById('menuOverlay').classList.remove('hidden');
+            updateTouchControlsVisibility();
+          } else {
+            resetH2hRoomState(false);
+          }
+          showH2hError(msg.reason || 'Opponent left the room.');
+          refreshMenuUI();
+          break;
+
+        case 'h2h:match_started': {
+          hideH2hError();
+          state.activeMatchMode = 'h2h';
+          state.winReportedForMatch = false;
+          h2h.roomCode = msg.roomCode;
+          h2h.ostTopic = msg.ostTopic || 'ALL';
+          state.ostTopic = h2h.ostTopic;
+          h2h.hostName = msg.hostName || 'Player 1';
+          h2h.hostTeamId = msg.hostTeamId || 'LAL';
+          h2h.guestName = msg.guestName || 'Player 2';
+          h2h.guestTeamId = msg.guestTeamId || 'BOS';
+          h2h.myChoiceIdx = null;
+          h2h.myContinued = false;
+          h2h.myPeriodContinued = false;
+          h2h.myRematchRequested = false;
+          h2h.lastInputSig = '';
+
+          state.playerTeamId = h2h.hostTeamId;
+          state.cpuTeamId = h2h.guestTeamId;
+          state.quarter = 1;
+          state.clock = CONFIG.QUARTER_DURATION;
+          state.mathTimer = CONFIG.MATH_INTERVAL;
+          state.playerScore = 0;
+          state.cpuScore = 0;
+          state.playerTurbo = 100;
+          state.cpuTurbo = 100;
+          state.playerStreak = 0;
+          state.cpuStreak = 0;
+          state.particles = [];
+          state.rimFlexLeft = 0;
+          state.rimFlexRight = 0;
+          state.shakeTimer = 0;
+          state.players = [];
+
+          const hTeam = getTeamById(h2h.hostTeamId);
+          const gTeam = getTeamById(h2h.guestTeamId);
+          state.players = [
+            createPlayerEntity(hTeam.players[0], hTeam, 'player', 0, 440, 315),
+            createPlayerEntity(hTeam.players[1], hTeam, 'player', 1, 390, 445),
+            createPlayerEntity(gTeam.players[0], gTeam, 'cpu', 0, 840, 315),
+            createPlayerEntity(gTeam.players[1], gTeam, 'cpu', 1, 890, 445)
+          ];
+          state.controlledIdx = h2h.slot === 'guest' ? 2 : 0;
+
+          const pBadge = document.getElementById('hudPlayerBadge');
+          pBadge.textContent = hTeam.id;
+          pBadge.style.background = hTeam.primary;
+          document.getElementById('hudPlayerName').textContent =
+            `${hTeam.name.toUpperCase()}${h2h.slot === 'host' ? ' (YOU)' : ''}`;
+
+          const cBadge = document.getElementById('hudCpuBadge');
+          cBadge.textContent = gTeam.id;
+          cBadge.style.background = gTeam.primary;
+          document.getElementById('hudCpuName').textContent =
+            `${gTeam.name.toUpperCase()}${h2h.slot === 'guest' ? ' (YOU)' : ''}`;
+
+          const pauseSaveBtn = document.getElementById('pauseSaveLadderBtn');
+          const pauseTopicBtn = document.getElementById('pauseChangeTopicBtn');
+          if (pauseSaveBtn) pauseSaveBtn.classList.add('hidden');
+          if (pauseTopicBtn) pauseTopicBtn.classList.add('hidden');
+
+          document.getElementById('menuOverlay').classList.add('hidden');
+          document.getElementById('teamSelectModal').classList.add('hidden');
+          document.getElementById('topicSelectModal').classList.add('hidden');
+          document.getElementById('mathModal').classList.add('hidden');
+          document.getElementById('periodModal').classList.add('hidden');
+          document.getElementById('pauseModal').classList.add('hidden');
+          document.getElementById('topHud').classList.remove('hidden');
+          document.getElementById('bottomControlsBar').classList.remove('hidden');
+
+          state.mode = 'PLAYING';
+          resizeCanvas();
+          updateHud();
+          updateTouchControlsVisibility();
+          playTone(520, 'triangle', 0.22, 0.16, 780);
+          break;
+        }
+
+        case 'h2h:state':
+          applyH2hSnapshot(msg);
+          break;
+
+        case 'h2h:event':
+          if (msg.announcer) {
+            triggerAnnouncer(msg.announcer, msg.announcerDur || 1.2);
+          }
+          if (msg.tone) {
+            playH2hTone(msg.tone);
+          }
+          if (msg.particles) {
+            spawnParticles(
+              msg.particles.x,
+              msg.particles.y,
+              msg.particles.count || 14,
+              msg.particles.color || '#fb923c',
+              msg.particles.spread || 16,
+              msg.particles.size || 4
+            );
+          }
+          break;
+
+        case 'h2h:math_start':
+          renderH2hMathStart(msg);
+          break;
+
+        case 'h2h:math_feedback':
+          renderH2hMathFeedback(msg);
+          break;
+
+        case 'h2h:math_status':
+          h2h.mathStatus = {
+            hostAnswered: Boolean(msg.hostAnswered),
+            hostContinued: Boolean(msg.hostContinued),
+            guestAnswered: Boolean(msg.guestAnswered),
+            guestContinued: Boolean(msg.guestContinued)
+          };
+          renderMathSyncBar();
+          break;
+
+        case 'h2h:math_resumed':
+          document.getElementById('mathModal').classList.add('hidden');
+          state.mathAnswered = false;
+          h2h.myChoiceIdx = null;
+          h2h.myContinued = false;
+          state.mode = 'PLAYING';
+          updateHud();
+          updateTouchControlsVisibility();
+          break;
+
+        case 'h2h:period':
+          renderH2hPeriodModal(msg);
+          break;
+
+        case 'h2h:period_status':
+          h2h.periodContinued = {
+            host: Boolean(msg.hostContinued),
+            guest: Boolean(msg.guestContinued)
+          };
+          renderPeriodSyncBar('period');
+          break;
+
+        case 'h2h:period_resumed':
+          document.getElementById('periodModal').classList.add('hidden');
+          state.quarter = msg.quarter || state.quarter + 1;
+          state.mode = 'PLAYING';
+          updateHud();
+          updateTouchControlsVisibility();
+          break;
+
+        case 'h2h:rematch_status':
+          h2h.rematchReady = {
+            host: Boolean(msg.hostReady),
+            guest: Boolean(msg.guestReady)
+          };
+          renderPeriodSyncBar('rematch');
+          break;
+
+        default:
+          break;
+      }
+    }
+
+    function updateH2hVisualFrame(dt, timestamp) {
+      if (state.announcerTimer > 0) {
+        state.announcerTimer -= dt;
+        if (state.announcerTimer <= 0) {
+          document.getElementById('announcerBanner').classList.add('hidden');
+        }
+      }
+
+      for (let i = state.particles.length - 1; i >= 0; i--) {
+        const pt = state.particles[i];
+        pt.x += pt.vx * dt;
+        pt.y += pt.vy * dt;
+        pt.vy += 260 * dt;
+        pt.life -= dt;
+        if (pt.life <= 0) state.particles.splice(i, 1);
+      }
+
+      let ix = 0;
+      let iy = 0;
+      if (keys['KeyA'] || keys['ArrowLeft']) ix -= 1;
+      if (keys['KeyD'] || keys['ArrowRight']) ix += 1;
+      if (keys['KeyW'] || keys['ArrowUp']) iy -= 1;
+      if (keys['KeyS'] || keys['ArrowDown']) iy += 1;
+      if (Math.abs(touchInput.joyX) > 0.05 || Math.abs(touchInput.joyY) > 0.05) {
+        ix = touchInput.joyX;
+        iy = touchInput.joyY;
+      }
+      const turbo = Boolean(keys['ShiftLeft'] || keys['ShiftRight'] || touchInput.turboHeld);
+      const rIx = Math.round(ix * 100) / 100;
+      const rIy = Math.round(iy * 100) / 100;
+      const sig = `${rIx}:${rIy}:${turbo ? 1 : 0}`;
+      const now = timestamp || performance.now();
+
+      if (sig !== h2h.lastInputSig || now - h2h.lastInputSentAt >= 45) {
+        h2h.lastInputSig = sig;
+        h2h.lastInputSentAt = now;
+        h2hSend({ type: 'h2h:input', ix: rIx, iy: rIy, turbo });
+      }
+    }
+
     function togglePause() {
+      const pauseModal = document.getElementById('pauseModal');
+      const helpText = document.getElementById('pauseHelpText');
+      const resumeBtn = document.getElementById('resumeGameBtn');
+      const saveBtn = document.getElementById('pauseSaveLadderBtn');
+      const topicBtn = document.getElementById('pauseChangeTopicBtn');
+      const quitBtn = document.getElementById('quitToMenuBtn');
+
+      if (state.activeMatchMode === 'h2h') {
+        const isCurrentlyOpen = !pauseModal.classList.contains('hidden');
+        if (!isCurrentlyOpen) {
+          resetTouchInputs();
+          if (helpText) helpText.textContent = '2P Online match stays live on the court while this menu is open.';
+          if (resumeBtn) resumeBtn.textContent = 'BACK TO COURT';
+          if (saveBtn) saveBtn.classList.add('hidden');
+          if (topicBtn) topicBtn.classList.add('hidden');
+          if (quitBtn) quitBtn.textContent = 'LEAVE ROOM & EXIT';
+          pauseModal.classList.remove('hidden');
+        } else {
+          pauseModal.classList.add('hidden');
+        }
+        updateTouchControlsVisibility();
+        return;
+      }
+
+      if (helpText) helpText.textContent = 'Press P or tap Resume to jump back onto the hardwood.';
+      if (resumeBtn) resumeBtn.textContent = 'RESUME GAME';
+      if (topicBtn) topicBtn.classList.remove('hidden');
+
       if (state.mode === 'PLAYING') {
         state.mode = 'PAUSED';
         resetTouchInputs();
-        document.getElementById('pauseModal').classList.remove('hidden');
+        pauseModal.classList.remove('hidden');
       } else if (state.mode === 'PAUSED') {
         state.mode = 'PLAYING';
-        document.getElementById('pauseModal').classList.add('hidden');
+        pauseModal.classList.add('hidden');
       }
       updateTouchControlsVisibility();
     }
@@ -4328,6 +5600,18 @@
         refreshMenuUI();
       });
     });
+
+    const openLbBtn = document.getElementById('openLeaderboardBtn');
+    if (openLbBtn) {
+      openLbBtn.addEventListener('click', () => {
+        playTone(540, 'sine', 0.06, 0.08);
+        try {
+          if (window.parent && window.parent !== window) {
+            window.parent.postMessage({ type: 'OST_OPEN_LEADERBOARD' }, window.location.origin);
+          }
+        } catch (e) {}
+      });
+    }
 
     document.getElementById('modeQuickBtn').addEventListener('click', () => {
       state.gameType = 'quick';
@@ -4344,6 +5628,47 @@
       playTone(540, 'sine', 0.06, 0.08);
       savePreferences();
       refreshMenuUI();
+    });
+
+    document.getElementById('modeH2hBtn').addEventListener('click', () => {
+      state.gameType = 'h2h';
+      playTone(560, 'sine', 0.06, 0.08);
+      savePreferences();
+      refreshMenuUI();
+    });
+
+    document.getElementById('h2hCreateBtn').addEventListener('click', sendH2hRoomCreate);
+    document.getElementById('h2hJoinBtn').addEventListener('click', sendH2hRoomJoin);
+    document.getElementById('h2hJoinCodeInput').addEventListener('input', (e) => {
+      e.target.value = e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6);
+    });
+    document.getElementById('h2hLeaveBtn').addEventListener('click', () => leaveH2hRoom(true));
+    document.getElementById('h2hErrorDismissBtn').addEventListener('click', hideH2hError);
+    document.getElementById('h2hChangeTeamBtn').addEventListener('click', () => openTeamSelectModal('player'));
+    document.getElementById('h2hTopicBtn').addEventListener('click', () => {
+      if (h2h.roomCode && h2h.slot === 'guest') return;
+      openTopicSelectModal('MENU');
+    });
+
+    const h2hCopyBtn = document.getElementById('h2hCopyCodeBtn');
+    if (h2hCopyBtn) {
+      h2hCopyBtn.addEventListener('click', () => {
+        if (!h2h.roomCode) return;
+        try {
+          navigator.clipboard.writeText(h2h.roomCode);
+          h2hCopyBtn.textContent = 'COPIED!';
+          setTimeout(() => { h2hCopyBtn.textContent = 'COPY CODE'; }, 1800);
+        } catch (err) {}
+      });
+    }
+
+    let h2hNameSyncTimer = null;
+    document.getElementById('h2hPlayerNameInput').addEventListener('input', (e) => {
+      if (!h2h.roomCode) return;
+      if (h2hNameSyncTimer) clearTimeout(h2hNameSyncTimer);
+      h2hNameSyncTimer = setTimeout(() => {
+        h2hSend({ type: 'h2h:lobby_update', playerName: e.target.value.trim() || getDefaultH2hName() });
+      }, 250);
     });
 
     document.querySelectorAll('.ladder-diff-btn').forEach(btn => {
@@ -4473,6 +5798,10 @@
     document.getElementById('pauseSaveLadderBtn').addEventListener('click', saveMidLadderAndExit);
 
     document.getElementById('quitToMenuBtn').addEventListener('click', () => {
+      if (state.activeMatchMode === 'h2h') {
+        leaveH2hRoom(true);
+        return;
+      }
       state.mode = 'MENU';
       if (state.activeMatchMode === 'ladder') state.gameType = 'ladder';
       resetTouchInputs();
@@ -4485,6 +5814,10 @@
     });
 
     document.getElementById('periodSecondaryBtn').addEventListener('click', () => {
+      if (state.activeMatchMode === 'h2h') {
+        leaveH2hRoom(true);
+        return;
+      }
       document.getElementById('periodModal').classList.add('hidden');
       state.mode = 'MENU';
       state.gameType = 'ladder';
@@ -4497,6 +5830,26 @@
     });
 
     document.getElementById('periodContinueBtn').addEventListener('click', () => {
+      if (state.activeMatchMode === 'h2h') {
+        const btn = document.getElementById('periodContinueBtn');
+        if (state.mode === 'GAME_OVER') {
+          if (h2h.myRematchRequested) return;
+          h2h.myRematchRequested = true;
+          btn.disabled = true;
+          btn.textContent = 'WAITING FOR OPPONENT REMATCH...';
+          btn.classList.add('opacity-70', 'cursor-not-allowed');
+          h2hSend({ type: 'h2h:rematch' });
+        } else if (state.mode === 'PERIOD_BREAK') {
+          if (h2h.myPeriodContinued) return;
+          h2h.myPeriodContinued = true;
+          btn.disabled = true;
+          btn.textContent = 'WAITING FOR OPPONENT TO CONTINUE...';
+          btn.classList.add('opacity-70', 'cursor-not-allowed');
+          h2hSend({ type: 'h2h:period_continue' });
+        }
+        return;
+      }
+
       document.getElementById('periodModal').classList.add('hidden');
       if (state.mode === 'GAME_OVER') {
         if (state.activeMatchMode === 'ladder' && state.savedLadder && !state.savedLadder.completed) {
@@ -4527,12 +5880,19 @@
     window.addEventListener('message', (event) => {
       if (event.origin !== window.location.origin) return;
       if (!event.data || typeof event.data !== 'object') return;
-      if (event.data.type === 'OST_PAUSE_IF_PLAYING' && state.mode === 'PLAYING') {
+      if (event.data.type === 'OST_PAUSE_IF_PLAYING' && state.mode === 'PLAYING' && state.activeMatchMode !== 'h2h') {
         togglePause();
         return;
       }
       if (event.data.type === 'OST_LADDER_SYNC') {
         state.isSignedIn = Boolean(event.data.isSignedIn);
+        if (typeof event.data.firstName === 'string' && event.data.firstName.trim()) {
+          state.studentFirstName = event.data.firstName.trim().slice(0, 24);
+          const nameInput = document.getElementById('h2hPlayerNameInput');
+          if (nameInput && !nameInput.value.trim()) {
+            nameInput.value = state.studentFirstName;
+          }
+        }
         const incoming = sanitizeLocalLadder(event.data.ladder);
         if (incoming) {
           state.savedLadder = incoming;
