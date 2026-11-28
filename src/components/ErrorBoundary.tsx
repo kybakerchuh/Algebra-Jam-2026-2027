@@ -37,13 +37,22 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
             <p className="text-sm text-slate-300 mb-4">
               Something interrupted student progress syncing. You can reload to return to the court.
             </p>
-            <button
-              type="button"
-              onClick={() => window.location.reload()}
-              className="px-5 py-2.5 rounded-xl bg-orange-600 hover:bg-orange-500 text-white font-bold text-sm uppercase tracking-wider cursor-pointer"
-            >
-              Reload Game
-            </button>
+            <div className="flex flex-wrap items-center justify-center gap-2.5">
+              <button
+                type="button"
+                onClick={() => window.location.reload()}
+                className="px-5 py-2.5 rounded-xl bg-orange-600 hover:bg-orange-500 text-white font-bold text-sm uppercase tracking-wider cursor-pointer"
+              >
+                Reload Game
+              </button>
+              <button
+                type="button"
+                onClick={() => this.setState({ hasError: false, message: '' })}
+                className="px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 text-slate-200 font-bold text-sm uppercase tracking-wider cursor-pointer"
+              >
+                Return to Court
+              </button>
+            </div>
           </div>
         </div>
       );

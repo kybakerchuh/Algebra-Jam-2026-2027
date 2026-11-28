@@ -160,7 +160,27 @@ function StudentTrackerShell() {
   const [user, setUser] = useState<User | null>(null);
   const [signingIn, setSigningIn] = useState(false);
   const [authNotice, setAuthNotice] = useState<string | null>(null);
-  const [syncError, setSyncError] = useState<Error | null>(null);
+  const [syncWarning, setSyncWarning] = useState<string | null>(null);
+
+  const reportNonFatalSyncError = useCallback((err: unknown) => {
+    const rawMsg = err instanceof Error ? err.message : String(err);
+    let parsedErrorText = rawMsg;
+    try {
+      const parsed = JSON.parse(rawMsg) as { error?: string };
+      if (parsed && typeof parsed.error === 'string') {
+        parsedErrorText = parsed.error;
+      }
+    } catch {
+      // Raw non-JSON message
+    }
+    if (parsedErrorText.toLowerCase().includes('quota exceeded')) {
+      setSyncWarning('Daily cloud sync quota reached — progress will stay saved on this device until tomorrow.');
+    } else if (parsedErrorText.toLowerCase().includes('offline') || parsedErrorText.toLowerCase().includes('unavailable')) {
+      setSyncWarning('Offline mode — your basketball stats are saving on this device.');
+    } else {
+      setSyncWarning('Cloud progress sync hit a snag — continuing smoothly on this device.');
+    }
+  }, []);
 
   const [activeTopicId, setActiveTopicId] = useState<string>('ALL');
   const [sessionStats, setSessionStats] = useState<SessionStatsState>(createEmptySessionStats);
@@ -174,10 +194,6 @@ function StudentTrackerShell() {
   const [guestLadder, setGuestLadder] = useState<LadderSaveData | null>(loadGuestLadder);
   const [cloudLadderLoaded, setCloudLadderLoaded] = useState(false);
   const [guestLegendUnlocked, setGuestLegendUnlocked] = useState<boolean>(loadGuestLegendUnlocked);
-
-  if (syncError) {
-    throw syncError;
-  }
 
   useEffect(() => {
     const syncDeviceAndFs = () => {
@@ -356,8 +372,9 @@ function StudentTrackerShell() {
     const ladderPath = `ladderSaves/${user.uid}`;
     const ladderDocRef = doc(db, 'ladderSaves', user.uid);
 
+    setSyncWarning(null);
     void ensureStudentProgressDoc(user).catch((err) => {
-      setSyncError(err instanceof Error ? err : new Error(String(err)));
+      reportNonFatalSyncError(err);
     });
 
     const unsubProgress = onSnapshot(
@@ -373,7 +390,7 @@ function StudentTrackerShell() {
         try {
           handleFirestoreError(error, OperationType.GET, progressPath);
         } catch (wrapped) {
-          setSyncError(wrapped instanceof Error ? wrapped : new Error(String(wrapped)));
+          reportNonFatalSyncError(wrapped);
         }
       }
     );
@@ -389,7 +406,8 @@ function StudentTrackerShell() {
         try {
           handleFirestoreError(error, OperationType.GET, ladderPath);
         } catch (wrapped) {
-          setSyncError(wrapped instanceof Error ? wrapped : new Error(String(wrapped)));
+          setCloudLadderLoaded(true);
+          reportNonFatalSyncError(wrapped);
         }
       }
     );
@@ -398,7 +416,7 @@ function StudentTrackerShell() {
       unsubProgress();
       unsubLadder();
     };
-  }, [authReady, user]);
+  }, [authReady, user, reportNonFatalSyncError]);
 
   // Listen to OST events posted from the game iframe
   useEffect(() => {
@@ -438,7 +456,7 @@ function StudentTrackerShell() {
           writeQueueRef.current = writeQueueRef.current
             .then(() => recordMatchWinInFirestore(activeUser))
             .catch((err) => {
-              setSyncError(err instanceof Error ? err : new Error(String(err)));
+              reportNonFatalSyncError(err);
             });
         } else {
           setGuestLifetime((prev) => {
@@ -471,7 +489,8 @@ function StudentTrackerShell() {
               postLadderLoadResult(Boolean(fetched), fetched, true);
             })
             .catch((err) => {
-              setSyncError(err instanceof Error ? err : new Error(String(err)));
+              reportNonFatalSyncError(err);
+              postLadderLoadResult(false, null, true);
             });
         } else {
           const gLadder = loadGuestLadder();
@@ -502,7 +521,8 @@ function StudentTrackerShell() {
               postLadderLoadResult(Boolean(fetched), fetched, true);
             })
             .catch((err) => {
-              setSyncError(err instanceof Error ? err : new Error(String(err)));
+              reportNonFatalSyncError(err);
+              postLadderLoadResult(false, null, true);
             });
         });
         return;
@@ -515,7 +535,7 @@ function StudentTrackerShell() {
           writeQueueRef.current = writeQueueRef.current
             .then(() => unlockLegendTeamsInFirestore(activeUser))
             .catch((err) => {
-              setSyncError(err instanceof Error ? err : new Error(String(err)));
+              reportNonFatalSyncError(err);
             });
         } else {
           setGuestLegendUnlocked(true);
@@ -534,7 +554,7 @@ function StudentTrackerShell() {
           writeQueueRef.current = writeQueueRef.current
             .then(() => saveLadderInFirestore(activeUser, cleanLadder))
             .catch((err) => {
-              setSyncError(err instanceof Error ? err : new Error(String(err)));
+              reportNonFatalSyncError(err);
             });
         } else {
           setGuestLadder(cleanLadder);
@@ -551,7 +571,7 @@ function StudentTrackerShell() {
           writeQueueRef.current = writeQueueRef.current
             .then(() => clearLadderInFirestore(activeUser))
             .catch((err) => {
-              setSyncError(err instanceof Error ? err : new Error(String(err)));
+              reportNonFatalSyncError(err);
             });
         } else {
           setGuestLadder(null);
@@ -601,7 +621,7 @@ function StudentTrackerShell() {
           writeQueueRef.current = writeQueueRef.current
             .then(() => recordAnswerInFirestore(activeUser, topicId, isCorrect))
             .catch((err) => {
-              setSyncError(err instanceof Error ? err : new Error(String(err)));
+              reportNonFatalSyncError(err);
             });
         } else {
           setGuestLifetime((prev) => {
@@ -636,6 +656,7 @@ function StudentTrackerShell() {
     pushLadderToIframe,
     postLadderLoadResult,
     handleSignIn,
+    reportNonFatalSyncError,
   ]);
 
   const displayedLifetime = user ? cloudLifetime : guestLifetime;
@@ -862,19 +883,37 @@ function StudentTrackerShell() {
           </div>
         </div>
 
-        {authNotice && (
+        {(authNotice || syncWarning) && (
           <div className="max-w-[1440px] mx-auto mt-1 px-2.5 py-1 rounded bg-amber-950/70 border border-amber-500/50 text-amber-200 text-[11px] flex items-center justify-between gap-2">
-            <span>{authNotice}</span>
-            <button
-              type="button"
-              onClick={() => {
-                setAuthNotice(null);
-                returnFocusToGame();
-              }}
-              className="text-amber-300 hover:text-white font-bold cursor-pointer shrink-0"
-            >
-              Dismiss
-            </button>
+            <span>{authNotice || syncWarning}</span>
+            <div className="flex items-center gap-2.5 shrink-0">
+              {syncWarning && user && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSyncWarning(null);
+                    void ensureStudentProgressDoc(user).catch((err) => {
+                      reportNonFatalSyncError(err);
+                    });
+                    returnFocusToGame();
+                  }}
+                  className="text-cyan-300 hover:text-white font-bold cursor-pointer"
+                >
+                  Retry Sync
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => {
+                  setAuthNotice(null);
+                  setSyncWarning(null);
+                  returnFocusToGame();
+                }}
+                className="text-amber-300 hover:text-white font-bold cursor-pointer"
+              >
+                Dismiss
+              </button>
+            </div>
           </div>
         )}
       </header>

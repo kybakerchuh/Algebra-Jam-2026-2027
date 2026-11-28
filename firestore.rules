@@ -39,8 +39,7 @@ service cloud.firestore {
       return topics is map &&
         topics.keys().hasAll([
           'LAZY_WAY', 'DATA_ANALYSIS', 'POLYNOMIALS', 'FUNCTIONS', 'QUADRATICS',
-          'EXPONENTIALS', 'LINEAR_1', 'LINEAR_2', 'SYSTEMS', 'EXPR_EQ_INEQ',
-          'SIMPLIFYING_EXPR'
+          'EXPONENTIALS', 'LINEAR_1', 'LINEAR_2', 'SYSTEMS', 'EXPR_EQ_INEQ'
         ]) &&
         topics.keys().hasOnly([
           'LAZY_WAY', 'DATA_ANALYSIS', 'POLYNOMIALS', 'FUNCTIONS', 'QUADRATICS',
@@ -57,7 +56,7 @@ service cloud.firestore {
         isValidTopicCount(topics.LINEAR_2) &&
         isValidTopicCount(topics.SYSTEMS) &&
         isValidTopicCount(topics.EXPR_EQ_INEQ) &&
-        isValidTopicCount(topics.SIMPLIFYING_EXPR);
+        (!('SIMPLIFYING_EXPR' in topics) || isValidTopicCount(topics.SIMPLIFYING_EXPR));
     }
 
     function isValidStudentProgress(data) {
@@ -203,7 +202,7 @@ service cloud.firestore {
     }
 
     match /leaderboard/{userId} {
-      allow get: if isValidId(userId) && existing().firstName is string;
+      allow get: if isValidId(userId) && (isOwner(userId) || (resource != null && existing().firstName is string));
       allow list: if request.query.limit != null && request.query.limit <= 20;
 
       allow create: if isValidId(userId) &&
