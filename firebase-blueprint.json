@@ -262,6 +262,204 @@
         }
       },
       "required": ["uid", "firstName", "totalWins", "lifetimeCorrect", "updatedAt"]
+    },
+    "H2HSlotCounters": {
+      "title": "H2HSlotCounters",
+      "description": "Match statistics counters for one Head-to-Head player.",
+      "type": "object",
+      "properties": {
+        "dunks": { "type": "integer" },
+        "blocks": { "type": "integer" },
+        "mathCorrect": { "type": "integer" },
+        "mathTotal": { "type": "integer" }
+      },
+      "required": ["dunks", "blocks", "mathCorrect", "mathTotal"]
+    },
+    "H2HPlayerSnapshot": {
+      "title": "H2HPlayerSnapshot",
+      "description": "Serialized court coordinates and animation state for one on-court player.",
+      "type": "object",
+      "properties": {
+        "x": { "type": "number" },
+        "y": { "type": "number" },
+        "z": { "type": "number" },
+        "vx": { "type": "number" },
+        "vy": { "type": "number" },
+        "facing": { "type": "integer" },
+        "runPhase": { "type": "number" },
+        "dunkType": { "type": "string", "minLength": 0, "maxLength": 24 },
+        "dunkTimer": { "type": "number" },
+        "blockingTimer": { "type": "number" },
+        "swatSwing": { "type": "number" },
+        "knockdownTimer": { "type": "number" },
+        "fouls": { "type": "integer" },
+        "fouledOut": { "type": "boolean" }
+      },
+      "required": [
+        "x", "y", "z", "vx", "vy", "facing", "runPhase",
+        "dunkType", "dunkTimer", "blockingTimer", "swatSwing",
+        "knockdownTimer", "fouls", "fouledOut"
+      ]
+    },
+    "H2HBallSnapshot": {
+      "title": "H2HBallSnapshot",
+      "description": "Serialized court coordinates and arc flight state for the basketball.",
+      "type": "object",
+      "properties": {
+        "x": { "type": "number" },
+        "y": { "type": "number" },
+        "z": { "type": "number" },
+        "owner": { "type": "integer" },
+        "inFlight": { "type": "boolean" },
+        "flightType": { "type": "string", "minLength": 0, "maxLength": 24 },
+        "flightTime": { "type": "number" },
+        "flightDuration": { "type": "number" },
+        "shooterIdx": { "type": "integer" },
+        "startX": { "type": "number" },
+        "startY": { "type": "number" },
+        "startZ": { "type": "number" },
+        "targetX": { "type": "number" },
+        "targetY": { "type": "number" },
+        "targetZ": { "type": "number" },
+        "points": { "type": "integer" },
+        "willMake": { "type": "boolean" }
+      },
+      "required": [
+        "x", "y", "z", "owner", "inFlight", "flightType", "flightTime",
+        "flightDuration", "shooterIdx", "startX", "startY", "startZ",
+        "targetX", "targetY", "targetZ", "points", "willMake"
+      ]
+    },
+    "H2HMathState": {
+      "title": "H2HMathState",
+      "description": "Simultaneous Math Timeout prompt ID, shuffled choice order, and ready/continue barrier status for both players.",
+      "type": "object",
+      "properties": {
+        "seq": { "type": "integer" },
+        "active": { "type": "boolean" },
+        "problemId": { "type": "string", "minLength": 0, "maxLength": 32 },
+        "choiceOrder": { "type": "array" },
+        "hostAnswered": { "type": "boolean" },
+        "hostContinued": { "type": "boolean" },
+        "guestAnswered": { "type": "boolean" },
+        "guestContinued": { "type": "boolean" },
+        "guestProcessedSeq": { "type": "integer" },
+        "guestChoiceIdx": { "type": "integer" },
+        "guestIsCorrect": { "type": "boolean" },
+        "guestFoulMsg": { "type": "string", "minLength": 0, "maxLength": 160 }
+      },
+      "required": [
+        "seq", "active", "problemId", "choiceOrder",
+        "hostAnswered", "hostContinued", "guestAnswered", "guestContinued",
+        "guestProcessedSeq", "guestChoiceIdx", "guestIsCorrect", "guestFoulMsg"
+      ]
+    },
+    "H2HEventNotice": {
+      "title": "H2HEventNotice",
+      "description": "Latest arcade announcer callout, SFX tone, and particle burst event.",
+      "type": "object",
+      "properties": {
+        "seq": { "type": "integer" },
+        "announcer": { "type": "string", "minLength": 0, "maxLength": 80 },
+        "announcerDur": { "type": "number" },
+        "tone": { "type": "string", "minLength": 0, "maxLength": 32 },
+        "px": { "type": "number" },
+        "py": { "type": "number" },
+        "pCount": { "type": "integer" },
+        "pColor": { "type": "string", "minLength": 0, "maxLength": 16 }
+      },
+      "required": ["seq", "announcer", "announcerDur", "tone", "px", "py", "pCount", "pColor"]
+    },
+    "H2HRoom": {
+      "title": "H2HRoom",
+      "description": "Cloud-relayed 2-player Head-to-Head room lobby and host-authoritative match state.",
+      "type": "object",
+      "properties": {
+        "roomCode": { "type": "string", "minLength": 4, "maxLength": 8, "pattern": "^[A-Z0-9]+$" },
+        "hostUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "guestUid": { "type": "string", "minLength": 0, "maxLength": 128 },
+        "phase": { "type": "string", "enum": ["LOBBY", "PLAYING", "MATH_TIMEOUT", "PERIOD_BREAK", "GAME_OVER", "CLOSED"] },
+        "ostTopic": { "type": "string", "minLength": 1, "maxLength": 32, "pattern": "^[A-Z0-9_]+$" },
+        "hostName": { "type": "string", "minLength": 1, "maxLength": 24 },
+        "hostTeamId": { "type": "string", "minLength": 2, "maxLength": 8, "pattern": "^[A-Z0-9]+$" },
+        "guestName": { "type": "string", "minLength": 0, "maxLength": 24 },
+        "guestTeamId": { "type": "string", "minLength": 0, "maxLength": 8 },
+        "matchSeq": { "type": "integer" },
+        "stateSeq": { "type": "integer" },
+        "quarter": { "type": "integer" },
+        "clock": { "type": "number" },
+        "mathTimer": { "type": "number" },
+        "playerScore": { "type": "integer" },
+        "cpuScore": { "type": "integer" },
+        "playerTurbo": { "type": "number" },
+        "cpuTurbo": { "type": "number" },
+        "playerStreak": { "type": "integer" },
+        "cpuStreak": { "type": "integer" },
+        "controlledIdxHost": { "type": "integer" },
+        "controlledIdxGuest": { "type": "integer" },
+        "rimFlexLeft": { "type": "number" },
+        "rimFlexRight": { "type": "number" },
+        "shakeTimer": { "type": "number" },
+        "hostStats": { "$ref": "#/entities/H2HSlotCounters" },
+        "guestStats": { "$ref": "#/entities/H2HSlotCounters" },
+        "periodHostContinued": { "type": "boolean" },
+        "periodGuestContinued": { "type": "boolean" },
+        "rematchHostReady": { "type": "boolean" },
+        "rematchGuestReady": { "type": "boolean" },
+        "isForfeit": { "type": "boolean" },
+        "winner": { "type": "string", "enum": ["", "host", "guest", "tie"] },
+        "players": { "type": "array" },
+        "ball": { "$ref": "#/entities/H2HBallSnapshot" },
+        "mathState": { "$ref": "#/entities/H2HMathState" },
+        "lastEvent": { "$ref": "#/entities/H2HEventNotice" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "roomCode", "hostUid", "guestUid", "phase", "ostTopic",
+        "hostName", "hostTeamId", "guestName", "guestTeamId",
+        "matchSeq", "stateSeq", "quarter", "clock", "mathTimer",
+        "playerScore", "cpuScore", "playerTurbo", "cpuTurbo",
+        "playerStreak", "cpuStreak", "controlledIdxHost", "controlledIdxGuest",
+        "rimFlexLeft", "rimFlexRight", "shakeTimer",
+        "hostStats", "guestStats",
+        "periodHostContinued", "periodGuestContinued",
+        "rematchHostReady", "rematchGuestReady",
+        "isForfeit", "winner", "players", "ball", "mathState", "lastEvent",
+        "createdAt", "updatedAt"
+      ]
+    },
+    "H2HGuestSlot": {
+      "title": "H2HGuestSlot",
+      "description": "Real-time input, action, and Math Timeout / Period Continue responses written by the Guest player.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 24 },
+        "teamId": { "type": "string", "minLength": 2, "maxLength": 8, "pattern": "^[A-Z0-9]+$" },
+        "ix": { "type": "number" },
+        "iy": { "type": "number" },
+        "turbo": { "type": "boolean" },
+        "actionSeq": { "type": "integer" },
+        "action": { "type": "string", "enum": ["", "shoot", "pass", "alleyoop", "switch"] },
+        "mathSeq": { "type": "integer" },
+        "mathAnswered": { "type": "boolean" },
+        "mathChoiceIdx": { "type": "integer" },
+        "mathContinued": { "type": "boolean" },
+        "periodQuarter": { "type": "integer" },
+        "periodContinued": { "type": "boolean" },
+        "rematchMatchSeq": { "type": "integer" },
+        "rematchReady": { "type": "boolean" },
+        "leftRoom": { "type": "boolean" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "uid", "name", "teamId", "ix", "iy", "turbo",
+        "actionSeq", "action",
+        "mathSeq", "mathAnswered", "mathChoiceIdx", "mathContinued",
+        "periodQuarter", "periodContinued",
+        "rematchMatchSeq", "rematchReady", "leftRoom", "updatedAt"
+      ]
     }
   },
   "firestore": {
@@ -276,6 +474,14 @@
     "/leaderboard/{userId}": {
       "schema": { "$ref": "#/entities/LeaderboardEntry" },
       "description": "Stores each signed-in student's first name, total wins, and total correct OST answers for the Top 10 All-Time Leaderboards."
+    },
+    "/h2hRooms/{roomCode}": {
+      "schema": { "$ref": "#/entities/H2HRoom" },
+      "description": "Stores 2-player Head-to-Head room lobby, selected teams, live match state, and simultaneous Math Timeout continue barrier."
+    },
+    "/h2hRooms/{roomCode}/slots/{slotId}": {
+      "schema": { "$ref": "#/entities/H2HGuestSlot" },
+      "description": "Stores real-time Guest inputs, actions, and Math Timeout responses isolated from Host writes."
     }
   }
 }

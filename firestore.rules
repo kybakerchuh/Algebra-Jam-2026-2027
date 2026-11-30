@@ -99,6 +99,240 @@ service cloud.firestore {
       return code is string && code.size() >= 2 && code.size() <= 8 && code.matches('^[A-Z0-9]+$');
     }
 
+    function isNumber(v) {
+      return v is int || v is float;
+    }
+
+    function isValidH2hSlotCounters(c) {
+      return c is map &&
+        c.keys().hasAll(['dunks', 'blocks', 'mathCorrect', 'mathTotal']) &&
+        c.keys().hasOnly(['dunks', 'blocks', 'mathCorrect', 'mathTotal']) &&
+        c.dunks is int && c.dunks >= 0 && c.dunks <= 999 &&
+        c.blocks is int && c.blocks >= 0 && c.blocks <= 999 &&
+        c.mathCorrect is int && c.mathCorrect >= 0 && c.mathCorrect <= 999 &&
+        c.mathTotal is int && c.mathTotal >= 0 && c.mathTotal <= 999;
+    }
+
+    function isValidH2hPlayer(p) {
+      return p is map &&
+        p.keys().hasAll([
+          'x', 'y', 'z', 'vx', 'vy', 'facing', 'runPhase',
+          'dunkType', 'dunkTimer', 'blockingTimer', 'swatSwing',
+          'knockdownTimer', 'fouls', 'fouledOut'
+        ]) &&
+        p.keys().hasOnly([
+          'x', 'y', 'z', 'vx', 'vy', 'facing', 'runPhase',
+          'dunkType', 'dunkTimer', 'blockingTimer', 'swatSwing',
+          'knockdownTimer', 'fouls', 'fouledOut'
+        ]) &&
+        isNumber(p.x) && p.x >= -200 && p.x <= 1500 &&
+        isNumber(p.y) && p.y >= -200 && p.y <= 900 &&
+        isNumber(p.z) && p.z >= 0 && p.z <= 400 &&
+        isNumber(p.vx) && p.vx >= -2000 && p.vx <= 2000 &&
+        isNumber(p.vy) && p.vy >= -2000 && p.vy <= 2000 &&
+        p.facing is int && p.facing in [-1, 1] &&
+        isNumber(p.runPhase) && p.runPhase >= 0 && p.runPhase <= 100000 &&
+        p.dunkType is string && p.dunkType.size() <= 24 &&
+        isNumber(p.dunkTimer) && p.dunkTimer >= 0 && p.dunkTimer <= 10 &&
+        isNumber(p.blockingTimer) && p.blockingTimer >= 0 && p.blockingTimer <= 10 &&
+        isNumber(p.swatSwing) && p.swatSwing >= 0 && p.swatSwing <= 10 &&
+        isNumber(p.knockdownTimer) && p.knockdownTimer >= 0 && p.knockdownTimer <= 10 &&
+        p.fouls is int && p.fouls >= 0 && p.fouls <= 4 &&
+        p.fouledOut is bool;
+    }
+
+    function isValidH2hBall(b) {
+      return b is map &&
+        b.keys().hasAll([
+          'x', 'y', 'z', 'owner', 'inFlight', 'flightType', 'flightTime',
+          'flightDuration', 'shooterIdx', 'startX', 'startY', 'startZ',
+          'targetX', 'targetY', 'targetZ', 'points', 'willMake'
+        ]) &&
+        b.keys().hasOnly([
+          'x', 'y', 'z', 'owner', 'inFlight', 'flightType', 'flightTime',
+          'flightDuration', 'shooterIdx', 'startX', 'startY', 'startZ',
+          'targetX', 'targetY', 'targetZ', 'points', 'willMake'
+        ]) &&
+        isNumber(b.x) && b.x >= -200 && b.x <= 1500 &&
+        isNumber(b.y) && b.y >= -200 && b.y <= 900 &&
+        isNumber(b.z) && b.z >= 0 && b.z <= 500 &&
+        b.owner is int && b.owner >= -1 && b.owner <= 3 &&
+        b.inFlight is bool &&
+        b.flightType is string && b.flightType.size() <= 24 &&
+        isNumber(b.flightTime) && b.flightTime >= 0 && b.flightTime <= 30 &&
+        isNumber(b.flightDuration) && b.flightDuration >= 0 && b.flightDuration <= 30 &&
+        b.shooterIdx is int && b.shooterIdx >= -1 && b.shooterIdx <= 3 &&
+        isNumber(b.startX) && b.startX >= -200 && b.startX <= 1500 &&
+        isNumber(b.startY) && b.startY >= -200 && b.startY <= 900 &&
+        isNumber(b.startZ) && b.startZ >= 0 && b.startZ <= 500 &&
+        isNumber(b.targetX) && b.targetX >= -200 && b.targetX <= 1500 &&
+        isNumber(b.targetY) && b.targetY >= -200 && b.targetY <= 900 &&
+        isNumber(b.targetZ) && b.targetZ >= 0 && b.targetZ <= 500 &&
+        b.points is int && b.points in [2, 3] &&
+        b.willMake is bool;
+    }
+
+    function isValidH2hMathState(m) {
+      return m is map &&
+        m.keys().hasAll([
+          'seq', 'active', 'problemId', 'choiceOrder',
+          'hostAnswered', 'hostContinued', 'guestAnswered', 'guestContinued',
+          'guestProcessedSeq', 'guestChoiceIdx', 'guestIsCorrect', 'guestFoulMsg'
+        ]) &&
+        m.keys().hasOnly([
+          'seq', 'active', 'problemId', 'choiceOrder',
+          'hostAnswered', 'hostContinued', 'guestAnswered', 'guestContinued',
+          'guestProcessedSeq', 'guestChoiceIdx', 'guestIsCorrect', 'guestFoulMsg'
+        ]) &&
+        m.seq is int && m.seq >= 0 && m.seq <= 100000 &&
+        m.active is bool &&
+        m.problemId is string && m.problemId.size() <= 32 &&
+        m.choiceOrder is list && m.choiceOrder.size() == 4 &&
+        m.choiceOrder[0] is int && m.choiceOrder[0] >= 0 && m.choiceOrder[0] <= 3 &&
+        m.choiceOrder[1] is int && m.choiceOrder[1] >= 0 && m.choiceOrder[1] <= 3 &&
+        m.choiceOrder[2] is int && m.choiceOrder[2] >= 0 && m.choiceOrder[2] <= 3 &&
+        m.choiceOrder[3] is int && m.choiceOrder[3] >= 0 && m.choiceOrder[3] <= 3 &&
+        m.hostAnswered is bool &&
+        m.hostContinued is bool &&
+        m.guestAnswered is bool &&
+        m.guestContinued is bool &&
+        m.guestProcessedSeq is int && m.guestProcessedSeq >= 0 && m.guestProcessedSeq <= 100000 &&
+        m.guestChoiceIdx is int && m.guestChoiceIdx >= -1 && m.guestChoiceIdx <= 3 &&
+        m.guestIsCorrect is bool &&
+        m.guestFoulMsg is string && m.guestFoulMsg.size() <= 160;
+    }
+
+    function isValidH2hEvent(e) {
+      return e is map &&
+        e.keys().hasAll([
+          'seq', 'announcer', 'announcerDur', 'tone', 'px', 'py', 'pCount', 'pColor'
+        ]) &&
+        e.keys().hasOnly([
+          'seq', 'announcer', 'announcerDur', 'tone', 'px', 'py', 'pCount', 'pColor'
+        ]) &&
+        e.seq is int && e.seq >= 0 && e.seq <= 10000000 &&
+        e.announcer is string && e.announcer.size() <= 80 &&
+        isNumber(e.announcerDur) && e.announcerDur >= 0 && e.announcerDur <= 10 &&
+        e.tone is string && e.tone.size() <= 32 &&
+        isNumber(e.px) && e.px >= -200 && e.px <= 1500 &&
+        isNumber(e.py) && e.py >= -200 && e.py <= 900 &&
+        e.pCount is int && e.pCount >= 0 && e.pCount <= 64 &&
+        e.pColor is string && e.pColor.size() <= 16;
+    }
+
+    function isValidH2hRoom(data) {
+      return data.keys().hasAll([
+          'roomCode', 'hostUid', 'guestUid', 'phase', 'ostTopic',
+          'hostName', 'hostTeamId', 'guestName', 'guestTeamId',
+          'matchSeq', 'stateSeq', 'quarter', 'clock', 'mathTimer',
+          'playerScore', 'cpuScore', 'playerTurbo', 'cpuTurbo',
+          'playerStreak', 'cpuStreak', 'controlledIdxHost', 'controlledIdxGuest',
+          'rimFlexLeft', 'rimFlexRight', 'shakeTimer',
+          'hostStats', 'guestStats',
+          'periodHostContinued', 'periodGuestContinued',
+          'rematchHostReady', 'rematchGuestReady',
+          'isForfeit', 'winner', 'players', 'ball', 'mathState', 'lastEvent',
+          'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'roomCode', 'hostUid', 'guestUid', 'phase', 'ostTopic',
+          'hostName', 'hostTeamId', 'guestName', 'guestTeamId',
+          'matchSeq', 'stateSeq', 'quarter', 'clock', 'mathTimer',
+          'playerScore', 'cpuScore', 'playerTurbo', 'cpuTurbo',
+          'playerStreak', 'cpuStreak', 'controlledIdxHost', 'controlledIdxGuest',
+          'rimFlexLeft', 'rimFlexRight', 'shakeTimer',
+          'hostStats', 'guestStats',
+          'periodHostContinued', 'periodGuestContinued',
+          'rematchHostReady', 'rematchGuestReady',
+          'isForfeit', 'winner', 'players', 'ball', 'mathState', 'lastEvent',
+          'createdAt', 'updatedAt'
+        ]) &&
+        data.roomCode is string && data.roomCode.size() >= 4 && data.roomCode.size() <= 8 &&
+        data.roomCode.matches('^[A-Z0-9]+$') &&
+        data.hostUid is string && data.hostUid.size() >= 1 && data.hostUid.size() <= 128 &&
+        data.hostUid.matches('^[a-zA-Z0-9_\\-]+$') &&
+        data.guestUid is string && data.guestUid.size() <= 128 &&
+        (data.guestUid == '' || data.guestUid.matches('^[a-zA-Z0-9_\\-]+$')) &&
+        data.phase in ['LOBBY', 'PLAYING', 'MATH_TIMEOUT', 'PERIOD_BREAK', 'GAME_OVER', 'CLOSED'] &&
+        data.ostTopic is string && data.ostTopic.size() >= 1 && data.ostTopic.size() <= 32 &&
+        data.ostTopic.matches('^[A-Z0-9_]+$') &&
+        data.hostName is string && data.hostName.size() >= 1 && data.hostName.size() <= 24 &&
+        isValidTeamCode(data.hostTeamId) &&
+        data.guestName is string && data.guestName.size() <= 24 &&
+        (data.guestTeamId == '' || isValidTeamCode(data.guestTeamId)) &&
+        data.matchSeq is int && data.matchSeq >= 0 && data.matchSeq <= 100000 &&
+        data.stateSeq is int && data.stateSeq >= 0 && data.stateSeq <= 10000000 &&
+        data.quarter is int && data.quarter >= 1 && data.quarter <= 20 &&
+        isNumber(data.clock) && data.clock >= 0 && data.clock <= 600 &&
+        isNumber(data.mathTimer) && data.mathTimer >= 0 && data.mathTimer <= 120 &&
+        data.playerScore is int && data.playerScore >= 0 && data.playerScore <= 999 &&
+        data.cpuScore is int && data.cpuScore >= 0 && data.cpuScore <= 999 &&
+        isNumber(data.playerTurbo) && data.playerTurbo >= 0 && data.playerTurbo <= 100 &&
+        isNumber(data.cpuTurbo) && data.cpuTurbo >= 0 && data.cpuTurbo <= 100 &&
+        data.playerStreak is int && data.playerStreak >= 0 && data.playerStreak <= 999 &&
+        data.cpuStreak is int && data.cpuStreak >= 0 && data.cpuStreak <= 999 &&
+        data.controlledIdxHost is int && data.controlledIdxHost in [0, 1] &&
+        data.controlledIdxGuest is int && data.controlledIdxGuest in [2, 3] &&
+        isNumber(data.rimFlexLeft) && data.rimFlexLeft >= 0 && data.rimFlexLeft <= 5 &&
+        isNumber(data.rimFlexRight) && data.rimFlexRight >= 0 && data.rimFlexRight <= 5 &&
+        isNumber(data.shakeTimer) && data.shakeTimer >= 0 && data.shakeTimer <= 5 &&
+        isValidH2hSlotCounters(data.hostStats) &&
+        isValidH2hSlotCounters(data.guestStats) &&
+        data.periodHostContinued is bool &&
+        data.periodGuestContinued is bool &&
+        data.rematchHostReady is bool &&
+        data.rematchGuestReady is bool &&
+        data.isForfeit is bool &&
+        data.winner in ['', 'host', 'guest', 'tie'] &&
+        data.players is list && data.players.size() == 4 &&
+        isValidH2hPlayer(data.players[0]) &&
+        isValidH2hPlayer(data.players[1]) &&
+        isValidH2hPlayer(data.players[2]) &&
+        isValidH2hPlayer(data.players[3]) &&
+        isValidH2hBall(data.ball) &&
+        isValidH2hMathState(data.mathState) &&
+        isValidH2hEvent(data.lastEvent) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidH2hGuestSlot(g) {
+      return g.keys().hasAll([
+          'uid', 'name', 'teamId', 'ix', 'iy', 'turbo',
+          'actionSeq', 'action',
+          'mathSeq', 'mathAnswered', 'mathChoiceIdx', 'mathContinued',
+          'periodQuarter', 'periodContinued',
+          'rematchMatchSeq', 'rematchReady', 'leftRoom', 'updatedAt'
+        ]) &&
+        g.keys().hasOnly([
+          'uid', 'name', 'teamId', 'ix', 'iy', 'turbo',
+          'actionSeq', 'action',
+          'mathSeq', 'mathAnswered', 'mathChoiceIdx', 'mathContinued',
+          'periodQuarter', 'periodContinued',
+          'rematchMatchSeq', 'rematchReady', 'leftRoom', 'updatedAt'
+        ]) &&
+        g.uid is string && g.uid.size() >= 1 && g.uid.size() <= 128 &&
+        g.uid.matches('^[a-zA-Z0-9_\\-]+$') &&
+        g.uid == request.auth.uid &&
+        g.name is string && g.name.size() >= 1 && g.name.size() <= 24 &&
+        isValidTeamCode(g.teamId) &&
+        isNumber(g.ix) && g.ix >= -1.5 && g.ix <= 1.5 &&
+        isNumber(g.iy) && g.iy >= -1.5 && g.iy <= 1.5 &&
+        g.turbo is bool &&
+        g.actionSeq is int && g.actionSeq >= 0 && g.actionSeq <= 10000000 &&
+        g.action in ['', 'shoot', 'pass', 'alleyoop', 'switch'] &&
+        g.mathSeq is int && g.mathSeq >= 0 && g.mathSeq <= 100000 &&
+        g.mathAnswered is bool &&
+        g.mathChoiceIdx is int && g.mathChoiceIdx >= -1 && g.mathChoiceIdx <= 3 &&
+        g.mathContinued is bool &&
+        g.periodQuarter is int && g.periodQuarter >= 0 && g.periodQuarter <= 20 &&
+        g.periodContinued is bool &&
+        g.rematchMatchSeq is int && g.rematchMatchSeq >= 0 && g.rematchMatchSeq <= 100000 &&
+        g.rematchReady is bool &&
+        g.leftRoom is bool &&
+        g.updatedAt is timestamp;
+    }
+
     function isValidMidMatch(m) {
       return m is map &&
         m.keys().hasAll([
@@ -250,6 +484,98 @@ service cloud.firestore {
         );
 
       allow delete: if isValidId(userId) && isOwner(userId);
+    }
+
+    match /h2hRooms/{roomCode} {
+      allow get: if isValidId(roomCode) &&
+        isSignedIn() &&
+        (
+          resource == null ||
+          existing().hostUid == request.auth.uid ||
+          existing().guestUid == request.auth.uid ||
+          (existing().guestUid == '' && existing().phase == 'LOBBY')
+        );
+      allow list: if false;
+
+      allow create: if isValidId(roomCode) &&
+        isSignedIn() &&
+        isValidH2hRoom(incoming()) &&
+        incoming().roomCode == roomCode &&
+        incoming().hostUid == request.auth.uid &&
+        incoming().guestUid == '' &&
+        incoming().phase == 'LOBBY' &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+
+      allow update: if isValidId(roomCode) &&
+        isSignedIn() &&
+        isValidH2hRoom(incoming()) &&
+        incoming().roomCode == existing().roomCode &&
+        incoming().hostUid == existing().hostUid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (
+          (
+            existing().guestUid == '' &&
+            existing().phase == 'LOBBY' &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'guestUid', 'guestName', 'guestTeamId', 'updatedAt'
+            ]) &&
+            incoming().guestUid == request.auth.uid &&
+            incoming().guestName.size() >= 1 &&
+            isValidTeamCode(incoming().guestTeamId)
+          ) ||
+          (
+            existing().hostUid == request.auth.uid &&
+            (
+              existing().guestUid == '' ||
+              incoming().guestUid == existing().guestUid ||
+              incoming().guestUid == ''
+            )
+          )
+        );
+
+      allow delete: if isValidId(roomCode) &&
+        isSignedIn() &&
+        existing().hostUid == request.auth.uid;
+
+      match /slots/{slotId} {
+        allow get: if isValidId(roomCode) &&
+          slotId == 'guest' &&
+          isSignedIn() &&
+          exists(/databases/$(database)/documents/h2hRooms/$(roomCode)) &&
+          (
+            get(/databases/$(database)/documents/h2hRooms/$(roomCode)).data.hostUid == request.auth.uid ||
+            get(/databases/$(database)/documents/h2hRooms/$(roomCode)).data.guestUid == request.auth.uid
+          );
+        allow list: if false;
+
+        allow create: if isValidId(roomCode) &&
+          slotId == 'guest' &&
+          isSignedIn() &&
+          isValidH2hGuestSlot(incoming()) &&
+          incoming().updatedAt == request.time &&
+          exists(/databases/$(database)/documents/h2hRooms/$(roomCode)) &&
+          get(/databases/$(database)/documents/h2hRooms/$(roomCode)).data.guestUid == request.auth.uid;
+
+        allow update: if isValidId(roomCode) &&
+          slotId == 'guest' &&
+          isSignedIn() &&
+          isValidH2hGuestSlot(incoming()) &&
+          incoming().uid == existing().uid &&
+          incoming().updatedAt == request.time &&
+          exists(/databases/$(database)/documents/h2hRooms/$(roomCode)) &&
+          get(/databases/$(database)/documents/h2hRooms/$(roomCode)).data.guestUid == request.auth.uid;
+
+        allow delete: if isValidId(roomCode) &&
+          slotId == 'guest' &&
+          isSignedIn() &&
+          exists(/databases/$(database)/documents/h2hRooms/$(roomCode)) &&
+          (
+            get(/databases/$(database)/documents/h2hRooms/$(roomCode)).data.hostUid == request.auth.uid ||
+            get(/databases/$(database)/documents/h2hRooms/$(roomCode)).data.guestUid == request.auth.uid
+          );
+      }
     }
   }
 }

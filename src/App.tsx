@@ -13,11 +13,16 @@ import { StatsDrawerModal } from './components/StatsDrawerModal';
 import {
   auth,
   clearLadderInFirestore,
+  createH2hRoomInFirestore,
   db,
   ensureStudentProgressDoc,
   extractFirstName,
   fetchLadderFromFirestore,
+  type H2hGuestSlotDoc,
+  type H2hRoomDoc,
   handleFirestoreError,
+  joinH2hRoomInFirestore,
+  leaveH2hRoomInFirestore,
   OperationType,
   parseLadderSaveDoc,
   parseLifetimeDoc,
@@ -26,7 +31,10 @@ import {
   saveLadderInFirestore,
   signInWithGoogle,
   signOutStudent,
+  subscribeH2hRoom,
   unlockLegendTeamsInFirestore,
+  updateH2hGuestSlotInFirestore,
+  updateH2hHostRoomInFirestore,
 } from './firebase';
 import {
   calcAccuracy,
@@ -155,6 +163,12 @@ function StudentTrackerShell() {
   const rootRef = useRef<HTMLDivElement>(null);
   const iframeRef = useRef<HTMLIFrameElement>(null);
   const writeQueueRef = useRef<Promise<void>>(Promise.resolve());
+  const h2hUnsubRef = useRef<(() => void) | null>(null);
+  const h2hActiveRoomRef = useRef<{ roomCode: string; isHost: boolean } | null>(null);
+  const h2hHostBusyRef = useRef(false);
+  const h2hHostPendingRef = useRef<{ user: User; roomCode: string; payload: Record<string, unknown> } | null>(null);
+  const h2hGuestBusyRef = useRef(false);
+  const h2hGuestPendingRef = useRef<{ user: User; roomCode: string; payload: Record<string, unknown> } | null>(null);
 
   const [authReady, setAuthReady] = useState(false);
   const [user, setUser] = useState<User | null>(null);
@@ -281,6 +295,108 @@ function StudentTrackerShell() {
     },
     []
   );
+
+  const postToGameIframe = useCallback((message: Record<string, unknown>) => {
+    try {
+      iframeRef.current?.contentWindow?.postMessage(message, window.location.origin);
+    } catch {
+      // Ignore if iframe is not mounted
+    }
+  }, []);
+
+  const stopH2hCloudSubscription = useCallback(() => {
+    if (h2hUnsubRef.current) {
+      try {
+        h2hUnsubRef.current();
+      } catch {
+        // Ignore unsubscribe error
+      }
+      h2hUnsubRef.current = null;
+    }
+    h2hHostPendingRef.current = null;
+    h2hGuestPendingRef.current = null;
+  }, []);
+
+  const startH2hCloudSubscription = useCallback(
+    (roomCode: string, isHost: boolean) => {
+      stopH2hCloudSubscription();
+      h2hActiveRoomRef.current = { roomCode, isHost };
+      h2hUnsubRef.current = subscribeH2hRoom(
+        roomCode,
+        isHost,
+        (room: H2hRoomDoc | null) => {
+          postToGameIframe({
+            type: 'H2H_CLOUD_ROOM_UPDATE',
+            roomCode,
+            room,
+          });
+        },
+        (slot: H2hGuestSlotDoc | null) => {
+          postToGameIframe({
+            type: 'H2H_CLOUD_GUEST_UPDATE',
+            roomCode,
+            slot,
+          });
+        },
+        (err: Error) => {
+          let readable = 'Lost sync with the online 2P room.';
+          try {
+            const parsed = JSON.parse(err.message) as { error?: string };
+            if (parsed?.error) readable = parsed.error;
+          } catch {
+            if (err.message) readable = err.message;
+          }
+          postToGameIframe({
+            type: 'H2H_CLOUD_ERROR',
+            message: readable,
+          });
+        }
+      );
+    },
+    [postToGameIframe, stopH2hCloudSubscription]
+  );
+
+  const flushH2hHostPump = useCallback(() => {
+    if (h2hHostBusyRef.current) return;
+    const next = h2hHostPendingRef.current;
+    if (!next) return;
+    h2hHostPendingRef.current = null;
+    h2hHostBusyRef.current = true;
+    void updateH2hHostRoomInFirestore(next.user, next.roomCode, next.payload)
+      .catch((err) => {
+        console.error('H2H host sync error:', err);
+      })
+      .finally(() => {
+        h2hHostBusyRef.current = false;
+        if (h2hHostPendingRef.current) {
+          flushH2hHostPump();
+        }
+      });
+  }, []);
+
+  const flushH2hGuestPump = useCallback(() => {
+    if (h2hGuestBusyRef.current) return;
+    const next = h2hGuestPendingRef.current;
+    if (!next) return;
+    h2hGuestPendingRef.current = null;
+    h2hGuestBusyRef.current = true;
+    void updateH2hGuestSlotInFirestore(next.user, next.roomCode, next.payload)
+      .catch((err) => {
+        console.error('H2H guest sync error:', err);
+      })
+      .finally(() => {
+        h2hGuestBusyRef.current = false;
+        if (h2hGuestPendingRef.current) {
+          flushH2hGuestPump();
+        }
+      });
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      stopH2hCloudSubscription();
+    };
+  }, [stopH2hCloudSubscription]);
 
   const postLadderLoadResult = useCallback(
     (found: boolean, ladderData: LadderSaveData | null, signedInFlag: boolean, cancelled = false) => {
@@ -580,6 +696,127 @@ function StudentTrackerShell() {
         return;
       }
 
+      if (data.type === 'H2H_CLOUD_CREATE') {
+        const hostName = typeof data.playerName === 'string' ? data.playerName : 'Player 1';
+        const hostTeamId = typeof data.teamId === 'string' ? data.teamId : 'LAL';
+        const ostTopic = typeof data.ostTopic === 'string' ? data.ostTopic : 'ALL';
+
+        void (async () => {
+          const activeUser = user || (await handleSignIn());
+          if (!activeUser) {
+            postToGameIframe({
+              type: 'H2H_CLOUD_ERROR',
+              message: 'Tap "Sign in with Google" at the top bar first to create an online 2P room.',
+            });
+            return;
+          }
+          try {
+            const room = await createH2hRoomInFirestore(activeUser, hostName, hostTeamId, ostTopic);
+            startH2hCloudSubscription(room.roomCode, true);
+            postToGameIframe({
+              type: 'H2H_CLOUD_JOINED',
+              roomCode: room.roomCode,
+              slot: 'host',
+              room,
+            });
+          } catch (err) {
+            let msg = 'Could not create online Head-to-Head room.';
+            if (err instanceof Error && err.message) {
+              try {
+                const parsed = JSON.parse(err.message) as { error?: string };
+                msg = parsed?.error || err.message;
+              } catch {
+                msg = err.message;
+              }
+            }
+            postToGameIframe({ type: 'H2H_CLOUD_ERROR', message: msg });
+          }
+        })();
+        return;
+      }
+
+      if (data.type === 'H2H_CLOUD_JOIN') {
+        const roomCode = typeof data.roomCode === 'string' ? data.roomCode : '';
+        const guestName = typeof data.playerName === 'string' ? data.playerName : 'Player 2';
+        const guestTeamId = typeof data.teamId === 'string' ? data.teamId : 'BOS';
+
+        void (async () => {
+          const activeUser = user || (await handleSignIn());
+          if (!activeUser) {
+            postToGameIframe({
+              type: 'H2H_CLOUD_ERROR',
+              message: 'Tap "Sign in with Google" at the top bar first to join a 2P room.',
+            });
+            return;
+          }
+          try {
+            const room = await joinH2hRoomInFirestore(activeUser, roomCode, guestName, guestTeamId);
+            startH2hCloudSubscription(room.roomCode, false);
+            postToGameIframe({
+              type: 'H2H_CLOUD_JOINED',
+              roomCode: room.roomCode,
+              slot: 'guest',
+              room,
+            });
+          } catch (err) {
+            let msg = 'Could not join that Head-to-Head room.';
+            if (err instanceof Error && err.message) {
+              try {
+                const parsed = JSON.parse(err.message) as { error?: string };
+                msg = parsed?.error || err.message;
+              } catch {
+                msg = err.message;
+              }
+            }
+            postToGameIframe({ type: 'H2H_CLOUD_ERROR', message: msg });
+          }
+        })();
+        return;
+      }
+
+      if (data.type === 'H2H_CLOUD_HOST_SYNC') {
+        const activeRoom = h2hActiveRoomRef.current;
+        if (!user || !activeRoom || !activeRoom.isHost) return;
+        const payload = data.payload;
+        if (!payload || typeof payload !== 'object') return;
+        h2hHostPendingRef.current = {
+          user,
+          roomCode: activeRoom.roomCode,
+          payload: payload as Record<string, unknown>,
+        };
+        flushH2hHostPump();
+        return;
+      }
+
+      if (data.type === 'H2H_CLOUD_GUEST_SLOT') {
+        const activeRoom = h2hActiveRoomRef.current;
+        if (!user || !activeRoom || activeRoom.isHost) return;
+        const payload = data.payload;
+        if (!payload || typeof payload !== 'object') return;
+        h2hGuestPendingRef.current = {
+          user,
+          roomCode: activeRoom.roomCode,
+          payload: payload as Record<string, unknown>,
+        };
+        flushH2hGuestPump();
+        return;
+      }
+
+      if (data.type === 'H2H_CLOUD_LEAVE') {
+        const activeRoom = h2hActiveRoomRef.current;
+        const codeToLeave =
+          typeof data.roomCode === 'string' && data.roomCode.trim()
+            ? data.roomCode.trim().toUpperCase()
+            : activeRoom?.roomCode || '';
+        const wasHost = typeof data.isHost === 'boolean' ? data.isHost : Boolean(activeRoom?.isHost);
+        h2hActiveRoomRef.current = null;
+        stopH2hCloudSubscription();
+        if (user && codeToLeave) {
+          void leaveH2hRoomInFirestore(user, codeToLeave, wasHost);
+        }
+        return;
+      }
+
       if (data.type === 'OST_ANSWER_RECORDED') {
         const { topicId, isCorrect } = data as { topicId?: unknown; isCorrect?: unknown };
         if (!isValidOstTopicId(topicId) || typeof isCorrect !== 'boolean') return;
@@ -655,6 +892,11 @@ function StudentTrackerShell() {
     guestEffectiveUnlocked,
     pushLadderToIframe,
     postLadderLoadResult,
+    postToGameIframe,
+    startH2hCloudSubscription,
+    stopH2hCloudSubscription,
+    flushH2hHostPump,
+    flushH2hGuestPump,
     handleSignIn,
     reportNonFatalSyncError,
   ]);

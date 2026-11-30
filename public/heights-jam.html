@@ -615,6 +615,9 @@
                   Generate a 6-letter room code and send it to another student on their device. You both answer OST questions together before play resumes!
                 </p>
               </div>
+              <div id="h2hCloudAuthHint" class="hidden rounded-lg bg-cyan-950/60 border border-cyan-500/40 px-3 py-1.5 text-[11px] font-semibold text-cyan-200">
+                Sign in with Google in the top bar to connect 2-Player Online across any devices.
+              </div>
               <button id="h2hCreateBtn" type="button" class="tipoff-btn w-full py-3 rounded-xl font-arcade text-sm sm:text-base text-white tracking-wider uppercase cursor-pointer">
                 CREATE ROOM CODE
               </button>
@@ -1354,9 +1357,11 @@
 
     const h2h = {
       ws: null,
+      transport: 'ws', // 'ws' | 'firestore'
       connected: false,
       roomCode: '',
       slot: null, // 'host' | 'guest'
+      savedLocalTeamId: '',
       ostTopic: 'ALL',
       hostTeamId: 'LAL',
       guestTeamId: 'BOS',
@@ -1379,7 +1384,69 @@
       rematchReady: { host: false, guest: false },
       myRematchRequested: false,
       lastInputSig: '',
-      lastInputSentAt: 0
+      lastInputSentAt: 0,
+      cloud: {
+        hostUid: '',
+        guestUid: '',
+        phase: 'LOBBY',
+        matchSeq: 0,
+        stateSeq: 0,
+        eventSeq: 0,
+        lastEvent: {
+          seq: 0,
+          announcer: '',
+          announcerDur: 1.2,
+          tone: '',
+          px: 640,
+          py: 365,
+          pCount: 0,
+          pColor: ''
+        },
+        mathSeq: 0,
+        mathState: {
+          seq: 0,
+          active: false,
+          problemId: '',
+          choiceOrder: [0, 1, 2, 3],
+          hostAnswered: false,
+          hostContinued: false,
+          guestAnswered: false,
+          guestContinued: false,
+          guestProcessedSeq: 0,
+          guestChoiceIdx: -1,
+          guestIsCorrect: false,
+          guestFoulMsg: ''
+        },
+        hostStats: { dunks: 0, blocks: 0, mathCorrect: 0, mathTotal: 0 },
+        guestStats: { dunks: 0, blocks: 0, mathCorrect: 0, mathTotal: 0 },
+        periodHostContinued: false,
+        periodGuestContinued: false,
+        rematchHostReady: false,
+        rematchGuestReady: false,
+        hostFouledOutBoth: false,
+        guestFouledOutBoth: false,
+        isForfeit: false,
+        winner: '',
+        guestInput: { ix: 0, iy: 0, turbo: false },
+        guestActionSeq: 0,
+        lastProcessedGuestActionSeq: 0,
+        lastHandledMatchSeq: 0,
+        lastHandledEventSeq: 0,
+        lastShownMathSeq: 0,
+        lastFeedbackMathSeq: 0,
+        lastHandledStateSeq: 0,
+        interpTargets: null,
+        lastHostSyncAt: 0,
+        forceSyncNow: false,
+        guestMathSeq: 0,
+        guestMathAnswered: false,
+        guestMathChoiceIdx: -1,
+        guestMathContinued: false,
+        guestPeriodQuarter: 0,
+        guestPeriodContinued: false,
+        guestRematchMatchSeq: 0,
+        guestRematchReady: false
+      }
     };
 
     function reportMatchWinToParent() {
@@ -2409,6 +2476,14 @@
             }
             state.ladderDraftTeams = buildLadderTeams(state.ladderDifficulty, state.playerTeamId);
             if (h2h.roomCode && state.mode === 'MENU') {
+              if (h2h.slot === 'host') {
+                h2h.hostTeamId = pickedId;
+                if (h2h.host) h2h.host.teamId = pickedId;
+              } else if (h2h.slot === 'guest') {
+                h2h.guestTeamId = pickedId;
+                h2h.savedLocalTeamId = pickedId;
+                if (h2h.guest) h2h.guest.teamId = pickedId;
+              }
               h2hSend({ type: 'h2h:lobby_update', teamId: pickedId });
             }
           } else {
@@ -4646,6 +4721,21 @@
     // =========================================================================
     // 11B. HEAD-TO-HEAD (2-PLAYER ONLINE) WEBSOCKET CLIENT & SYNC
     // =========================================================================
+    function isStaticNoServerHost() {
+      const host = (window.location.hostname || '').toLowerCase();
+      return (
+        host.endsWith('.github.io') ||
+        host.endsWith('.web.app') ||
+        host.endsWith('.firebaseapp.com') ||
+        host.endsWith('.netlify.app') ||
+        host.endsWith('.vercel.app')
+      );
+    }
+
+    function canUseCloudH2h() {
+      return Boolean(window.parent && window.parent !== window);
+    }
+
     function getDefaultH2hName() {
       const inputEl = document.getElementById('h2hPlayerNameInput');
       const typed = inputEl ? inputEl.value.trim() : '';
@@ -4667,13 +4757,97 @@
       if (box) box.classList.add('hidden');
     }
 
+    function postCloudH2h(type, extra = {}) {
+      if (!canUseCloudH2h()) return false;
+      try {
+        window.parent.postMessage({ type, ...extra }, window.location.origin);
+        return true;
+      } catch (err) {
+        return false;
+      }
+    }
+
     function h2hSend(payload) {
+      if (!payload || typeof payload !== 'object') return false;
+      if (h2h.transport === 'firestore') {
+        return handleCloudH2hOutgoing(payload);
+      }
       if (!h2h.ws || h2h.ws.readyState !== 1) return false;
       try {
         h2h.ws.send(JSON.stringify(payload));
         return true;
       } catch (err) {
         return false;
+      }
+    }
+
+    function resetH2hCloudState() {
+      h2h.cloud.hostUid = '';
+      h2h.cloud.guestUid = '';
+      h2h.cloud.phase = 'LOBBY';
+      h2h.cloud.matchSeq = 0;
+      h2h.cloud.stateSeq = 0;
+      h2h.cloud.eventSeq = 0;
+      h2h.cloud.lastEvent = {
+        seq: 0,
+        announcer: '',
+        announcerDur: 1.2,
+        tone: '',
+        px: 640,
+        py: 365,
+        pCount: 0,
+        pColor: ''
+      };
+      h2h.cloud.mathSeq = 0;
+      h2h.cloud.mathState = {
+        seq: 0,
+        active: false,
+        problemId: '',
+        choiceOrder: [0, 1, 2, 3],
+        hostAnswered: false,
+        hostContinued: false,
+        guestAnswered: false,
+        guestContinued: false,
+        guestProcessedSeq: 0,
+        guestChoiceIdx: -1,
+        guestIsCorrect: false,
+        guestFoulMsg: ''
+      };
+      h2h.cloud.hostStats = { dunks: 0, blocks: 0, mathCorrect: 0, mathTotal: 0 };
+      h2h.cloud.guestStats = { dunks: 0, blocks: 0, mathCorrect: 0, mathTotal: 0 };
+      h2h.cloud.periodHostContinued = false;
+      h2h.cloud.periodGuestContinued = false;
+      h2h.cloud.rematchHostReady = false;
+      h2h.cloud.rematchGuestReady = false;
+      h2h.cloud.hostFouledOutBoth = false;
+      h2h.cloud.guestFouledOutBoth = false;
+      h2h.cloud.isForfeit = false;
+      h2h.cloud.winner = '';
+      h2h.cloud.guestInput = { ix: 0, iy: 0, turbo: false };
+      h2h.cloud.guestActionSeq = 0;
+      h2h.cloud.lastProcessedGuestActionSeq = 0;
+      h2h.cloud.lastHandledMatchSeq = 0;
+      h2h.cloud.lastHandledEventSeq = 0;
+      h2h.cloud.lastShownMathSeq = 0;
+      h2h.cloud.lastFeedbackMathSeq = 0;
+      h2h.cloud.lastHandledStateSeq = 0;
+      h2h.cloud.interpTargets = null;
+      h2h.cloud.lastHostSyncAt = 0;
+      h2h.cloud.forceSyncNow = false;
+      h2h.cloud.guestMathSeq = 0;
+      h2h.cloud.guestMathAnswered = false;
+      h2h.cloud.guestMathChoiceIdx = -1;
+      h2h.cloud.guestMathContinued = false;
+      h2h.cloud.guestPeriodQuarter = 0;
+      h2h.cloud.guestPeriodContinued = false;
+      h2h.cloud.guestRematchMatchSeq = 0;
+      h2h.cloud.guestRematchReady = false;
+    }
+
+    function restoreLocalH2hTeam() {
+      if (h2h.savedLocalTeamId) {
+        state.playerTeamId = h2h.savedLocalTeamId;
+        h2h.savedLocalTeamId = '';
       }
     }
 
@@ -4688,6 +4862,7 @@
         h2h.ws = null;
         h2h.connected = false;
       }
+      restoreLocalH2hTeam();
       h2h.roomCode = '';
       h2h.slot = null;
       h2h.host = null;
@@ -4700,11 +4875,19 @@
       h2h.myRematchRequested = false;
       h2h.lastInputSig = '';
       h2h.lastInputSentAt = 0;
+      resetH2hCloudState();
     }
 
     function leaveH2hRoom(notifyServer = true) {
-      if (notifyServer && h2h.ws && h2h.ws.readyState === 1) {
-        h2hSend({ type: 'h2h:leave' });
+      if (notifyServer) {
+        if (h2h.transport === 'firestore' && h2h.roomCode) {
+          postCloudH2h('H2H_CLOUD_LEAVE', {
+            roomCode: h2h.roomCode,
+            isHost: h2h.slot === 'host'
+          });
+        } else if (h2h.ws && h2h.ws.readyState === 1) {
+          h2hSend({ type: 'h2h:leave' });
+        }
       }
       resetH2hRoomState(false);
 
@@ -4725,6 +4908,12 @@
     }
 
     function renderH2hLobbyUI() {
+      const authHint = document.getElementById('h2hCloudAuthHint');
+      if (authHint) {
+        const showHint = !h2h.roomCode && !state.isSignedIn && isStaticNoServerHost() && canUseCloudH2h();
+        authHint.classList.toggle('hidden', !showHint);
+      }
+
       const myTeam = getTeamById(state.playerTeamId);
       const myBadge = document.getElementById('h2hMyBadge');
       const myNameEl = document.getElementById('h2hMyTeamName');
@@ -4858,7 +5047,17 @@
         const socket = new WebSocket(wsUrl);
         h2h.ws = socket;
 
+        const connectTimeout = setTimeout(() => {
+          if (!settled) {
+            settled = true;
+            try { socket.close(); } catch (e) {}
+            if (h2h.ws === socket) h2h.ws = null;
+            reject(new Error('Unable to reach the Head-to-Head game server.'));
+          }
+        }, 1800);
+
         socket.onopen = () => {
+          clearTimeout(connectTimeout);
           h2h.connected = true;
           settled = true;
           resolve(socket);
@@ -4877,17 +5076,20 @@
         };
 
         socket.onerror = () => {
+          clearTimeout(connectTimeout);
           if (!settled) {
             settled = true;
+            if (h2h.ws === socket) h2h.ws = null;
             reject(new Error('Unable to reach the Head-to-Head game server.'));
           }
         };
 
         socket.onclose = () => {
+          clearTimeout(connectTimeout);
           const hadRoom = Boolean(h2h.roomCode || state.activeMatchMode === 'h2h');
           h2h.connected = false;
           if (h2h.ws === socket) h2h.ws = null;
-          if (hadRoom) {
+          if (hadRoom && h2h.transport === 'ws') {
             resetH2hRoomState(false);
             if (state.activeMatchMode === 'h2h' && state.mode !== 'MENU') {
               state.mode = 'MENU';
@@ -4911,7 +5113,18 @@
 
     async function sendH2hRoomCreate() {
       hideH2hError();
+      if (canUseCloudH2h() && (h2h.transport === 'firestore' || isStaticNoServerHost())) {
+        h2h.transport = 'firestore';
+        showH2hError('Creating your 2-Player room...');
+        postCloudH2h('H2H_CLOUD_CREATE', {
+          playerName: getDefaultH2hName(),
+          teamId: state.playerTeamId,
+          ostTopic: state.ostTopic
+        });
+        return;
+      }
       try {
+        h2h.transport = 'ws';
         await ensureH2hSocket();
         h2hSend({
           type: 'h2h:create',
@@ -4920,6 +5133,16 @@
           ostTopic: state.ostTopic
         });
       } catch (err) {
+        if (canUseCloudH2h()) {
+          h2h.transport = 'firestore';
+          showH2hError('Connecting via cloud arena...');
+          postCloudH2h('H2H_CLOUD_CREATE', {
+            playerName: getDefaultH2hName(),
+            teamId: state.playerTeamId,
+            ostTopic: state.ostTopic
+          });
+          return;
+        }
         showH2hError(err && err.message ? err.message : 'Unable to create room.');
       }
     }
@@ -4933,7 +5156,18 @@
         showH2hError('Enter the 6-character room code from Player 1 first.');
         return;
       }
+      if (canUseCloudH2h() && (h2h.transport === 'firestore' || isStaticNoServerHost())) {
+        h2h.transport = 'firestore';
+        showH2hError(`Joining room ${code}...`);
+        postCloudH2h('H2H_CLOUD_JOIN', {
+          roomCode: code,
+          playerName: getDefaultH2hName(),
+          teamId: state.playerTeamId
+        });
+        return;
+      }
       try {
+        h2h.transport = 'ws';
         await ensureH2hSocket();
         h2hSend({
           type: 'h2h:join',
@@ -4942,6 +5176,16 @@
           teamId: state.playerTeamId
         });
       } catch (err) {
+        if (canUseCloudH2h()) {
+          h2h.transport = 'firestore';
+          showH2hError(`Joining room ${code} via cloud arena...`);
+          postCloudH2h('H2H_CLOUD_JOIN', {
+            roomCode: code,
+            playerName: getDefaultH2hName(),
+            teamId: state.playerTeamId
+          });
+          return;
+        }
         showH2hError(err && err.message ? err.message : 'Unable to join room.');
       }
     }
@@ -5351,80 +5595,13 @@
           break;
 
         case 'h2h:match_started': {
-          hideH2hError();
-          state.activeMatchMode = 'h2h';
-          state.winReportedForMatch = false;
           h2h.roomCode = msg.roomCode;
           h2h.ostTopic = msg.ostTopic || 'ALL';
-          state.ostTopic = h2h.ostTopic;
           h2h.hostName = msg.hostName || 'Player 1';
           h2h.hostTeamId = msg.hostTeamId || 'LAL';
           h2h.guestName = msg.guestName || 'Player 2';
           h2h.guestTeamId = msg.guestTeamId || 'BOS';
-          h2h.myChoiceIdx = null;
-          h2h.myContinued = false;
-          h2h.myPeriodContinued = false;
-          h2h.myRematchRequested = false;
-          h2h.lastInputSig = '';
-
-          state.playerTeamId = h2h.hostTeamId;
-          state.cpuTeamId = h2h.guestTeamId;
-          state.quarter = 1;
-          state.clock = CONFIG.QUARTER_DURATION;
-          state.mathTimer = CONFIG.MATH_INTERVAL;
-          state.playerScore = 0;
-          state.cpuScore = 0;
-          state.playerTurbo = 100;
-          state.cpuTurbo = 100;
-          state.playerStreak = 0;
-          state.cpuStreak = 0;
-          state.particles = [];
-          state.rimFlexLeft = 0;
-          state.rimFlexRight = 0;
-          state.shakeTimer = 0;
-          state.players = [];
-
-          const hTeam = getTeamById(h2h.hostTeamId);
-          const gTeam = getTeamById(h2h.guestTeamId);
-          state.players = [
-            createPlayerEntity(hTeam.players[0], hTeam, 'player', 0, 440, 315),
-            createPlayerEntity(hTeam.players[1], hTeam, 'player', 1, 390, 445),
-            createPlayerEntity(gTeam.players[0], gTeam, 'cpu', 0, 840, 315),
-            createPlayerEntity(gTeam.players[1], gTeam, 'cpu', 1, 890, 445)
-          ];
-          state.controlledIdx = h2h.slot === 'guest' ? 2 : 0;
-
-          const pBadge = document.getElementById('hudPlayerBadge');
-          pBadge.textContent = hTeam.id;
-          pBadge.style.background = hTeam.primary;
-          document.getElementById('hudPlayerName').textContent =
-            `${hTeam.name.toUpperCase()}${h2h.slot === 'host' ? ' (YOU)' : ''}`;
-
-          const cBadge = document.getElementById('hudCpuBadge');
-          cBadge.textContent = gTeam.id;
-          cBadge.style.background = gTeam.primary;
-          document.getElementById('hudCpuName').textContent =
-            `${gTeam.name.toUpperCase()}${h2h.slot === 'guest' ? ' (YOU)' : ''}`;
-
-          const pauseSaveBtn = document.getElementById('pauseSaveLadderBtn');
-          const pauseTopicBtn = document.getElementById('pauseChangeTopicBtn');
-          if (pauseSaveBtn) pauseSaveBtn.classList.add('hidden');
-          if (pauseTopicBtn) pauseTopicBtn.classList.add('hidden');
-
-          document.getElementById('menuOverlay').classList.add('hidden');
-          document.getElementById('teamSelectModal').classList.add('hidden');
-          document.getElementById('topicSelectModal').classList.add('hidden');
-          document.getElementById('mathModal').classList.add('hidden');
-          document.getElementById('periodModal').classList.add('hidden');
-          document.getElementById('pauseModal').classList.add('hidden');
-          document.getElementById('topHud').classList.remove('hidden');
-          document.getElementById('bottomControlsBar').classList.remove('hidden');
-
-          state.mode = 'PLAYING';
-          resizeCanvas();
-          updateHud();
-          updateTouchControlsVisibility();
-          playTone(520, 'triangle', 0.22, 0.16, 780);
+          launchH2hClientMatchUI(false);
           break;
         }
 
@@ -5493,7 +5670,6 @@
 
         case 'h2h:period_resumed':
           document.getElementById('periodModal').classList.add('hidden');
-          state.quarter = msg.quarter || state.quarter + 1;
           state.mode = 'PLAYING';
           updateHud();
           updateTouchControlsVisibility();
@@ -5512,7 +5688,1928 @@
       }
     }
 
+    // =========================================================================
+    // 11C. CLOUD FIRESTORE H2H HOST SIMULATION & GUEST INTERPOLATION ENGINE
+    // =========================================================================
+    function buildProblemWithOrder(problemId, choiceOrder) {
+      const pool = window.OST_PROBLEMS || [];
+      const raw = pool.find(p => p.id === problemId) || pool[0];
+      if (!raw) return null;
+      const order = Array.isArray(choiceOrder) && choiceOrder.length === 4 ? choiceOrder : [0, 1, 2, 3];
+      const displayChoices = order.map(origIdx => raw.choices[origIdx] || raw.choices[0]);
+      const displayCorrectIndex = order.findIndex(origIdx => origIdx === raw.correctIndex);
+      return {
+        ...raw,
+        displayChoices,
+        displayCorrectIndex: displayCorrectIndex >= 0 ? displayCorrectIndex : 0
+      };
+    }
+
+    function pushCloudH2hGuestSlot(extra = {}) {
+      if (h2h.transport !== 'firestore' || h2h.slot !== 'guest' || !h2h.roomCode) return false;
+      const myName = getDefaultH2hName();
+      const myTeam = (h2h.guest && h2h.guest.teamId) || h2h.savedLocalTeamId || state.playerTeamId || 'BOS';
+      const curInput = h2h.cloud.guestInput || { ix: 0, iy: 0, turbo: false };
+      if (extra.action) {
+        h2h.cloud.guestActionSeq = (h2h.cloud.guestActionSeq || 0) + 1;
+      }
+      return postCloudH2h('H2H_CLOUD_GUEST_SLOT', {
+        payload: {
+          name: myName,
+          teamId: myTeam,
+          ix: typeof extra.ix === 'number' ? extra.ix : curInput.ix,
+          iy: typeof extra.iy === 'number' ? extra.iy : curInput.iy,
+          turbo: typeof extra.turbo === 'boolean' ? extra.turbo : Boolean(curInput.turbo),
+          actionSeq: h2h.cloud.guestActionSeq || 0,
+          action: extra.action || '',
+          mathSeq: h2h.cloud.guestMathSeq || 0,
+          mathAnswered: Boolean(h2h.cloud.guestMathAnswered),
+          mathChoiceIdx: typeof h2h.cloud.guestMathChoiceIdx === 'number' ? h2h.cloud.guestMathChoiceIdx : -1,
+          mathContinued: Boolean(h2h.cloud.guestMathContinued),
+          periodQuarter: h2h.cloud.guestPeriodQuarter || 0,
+          periodContinued: Boolean(h2h.cloud.guestPeriodContinued),
+          rematchMatchSeq: h2h.cloud.guestRematchMatchSeq || 0,
+          rematchReady: Boolean(h2h.cloud.guestRematchReady),
+          leftRoom: false
+        }
+      });
+    }
+
+    function buildCloudH2hHostPayload() {
+      h2h.cloud.stateSeq = (h2h.cloud.stateSeq || 0) + 1;
+      const players = (state.players.length === 4 ? state.players : [
+        { x: 440, y: 315, z: 0, vx: 0, vy: 0, facing: 1, runPhase: 0, dunkType: '', dunkTimer: 0, blockingTimer: 0, swatSwing: 0, knockdownTimer: 0, fouls: 0, fouledOut: false },
+        { x: 390, y: 445, z: 0, vx: 0, vy: 0, facing: 1, runPhase: 0, dunkType: '', dunkTimer: 0, blockingTimer: 0, swatSwing: 0, knockdownTimer: 0, fouls: 0, fouledOut: false },
+        { x: 840, y: 315, z: 0, vx: 0, vy: 0, facing: -1, runPhase: 0, dunkType: '', dunkTimer: 0, blockingTimer: 0, swatSwing: 0, knockdownTimer: 0, fouls: 0, fouledOut: false },
+        { x: 890, y: 445, z: 0, vx: 0, vy: 0, facing: -1, runPhase: 0, dunkType: '', dunkTimer: 0, blockingTimer: 0, swatSwing: 0, knockdownTimer: 0, fouls: 0, fouledOut: false }
+      ]).map(p => ({
+        x: Math.round((p.x || 0) * 10) / 10,
+        y: Math.round((p.y || 0) * 10) / 10,
+        z: Math.round((p.z || 0) * 10) / 10,
+        vx: Math.round(p.vx || 0),
+        vy: Math.round(p.vy || 0),
+        facing: p.facing === -1 ? -1 : 1,
+        runPhase: Math.round((((p.runPhase || 0) % 10000) + 10000) % 10000 * 100) / 100,
+        dunkType: p.dunkType || '',
+        dunkTimer: Math.round((p.dunkTimer || 0) * 100) / 100,
+        blockingTimer: Math.round((p.blockingTimer || 0) * 100) / 100,
+        swatSwing: Math.round((p.swatSwing || 0) * 100) / 100,
+        knockdownTimer: Math.round((p.knockdownTimer || 0) * 100) / 100,
+        fouls: Math.max(0, Math.min(4, Math.floor(p.fouls || 0))),
+        fouledOut: Boolean(p.fouledOut)
+      }));
+
+      const b = state.ball;
+      return {
+        roomCode: h2h.roomCode,
+        hostUid: h2h.cloud.hostUid,
+        guestUid: h2h.cloud.guestUid || '',
+        phase: h2h.cloud.phase || 'LOBBY',
+        ostTopic: h2h.ostTopic || 'ALL',
+        hostName: h2h.hostName || 'Player 1',
+        hostTeamId: h2h.hostTeamId || 'LAL',
+        guestName: h2h.guest && h2h.guest.connected ? (h2h.guestName || 'Player 2') : '',
+        guestTeamId: h2h.guest && h2h.guest.connected ? (h2h.guestTeamId || 'BOS') : '',
+        matchSeq: h2h.cloud.matchSeq || 0,
+        stateSeq: h2h.cloud.stateSeq,
+        quarter: Math.max(1, Math.floor(state.quarter || 1)),
+        clock: Math.max(0, Math.round((state.clock || 0) * 100) / 100),
+        mathTimer: Math.max(0, Math.round((state.mathTimer || 0) * 100) / 100),
+        playerScore: Math.max(0, Math.floor(state.playerScore || 0)),
+        cpuScore: Math.max(0, Math.floor(state.cpuScore || 0)),
+        playerTurbo: Math.max(0, Math.min(100, Math.round((state.playerTurbo ?? 100) * 10) / 10)),
+        cpuTurbo: Math.max(0, Math.min(100, Math.round((state.cpuTurbo ?? 100) * 10) / 10)),
+        playerStreak: Math.max(0, Math.floor(state.playerStreak || 0)),
+        cpuStreak: Math.max(0, Math.floor(state.cpuStreak || 0)),
+        controlledIdxHost: h2h.controlledIdxHost === 1 ? 1 : 0,
+        controlledIdxGuest: h2h.controlledIdxGuest === 3 ? 3 : 2,
+        rimFlexLeft: Math.round((state.rimFlexLeft || 0) * 100) / 100,
+        rimFlexRight: Math.round((state.rimFlexRight || 0) * 100) / 100,
+        shakeTimer: Math.round((state.shakeTimer || 0) * 100) / 100,
+        hostStats: h2h.cloud.hostStats,
+        guestStats: h2h.cloud.guestStats,
+        periodHostContinued: Boolean(h2h.cloud.periodHostContinued),
+        periodGuestContinued: Boolean(h2h.cloud.periodGuestContinued),
+        rematchHostReady: Boolean(h2h.cloud.rematchHostReady),
+        rematchGuestReady: Boolean(h2h.cloud.rematchGuestReady),
+        isForfeit: Boolean(h2h.cloud.isForfeit),
+        winner: h2h.cloud.winner || '',
+        players,
+        ball: {
+          x: Math.round((b.x || 0) * 10) / 10,
+          y: Math.round((b.y || 0) * 10) / 10,
+          z: Math.round((b.z || 0) * 10) / 10,
+          owner: typeof b.owner === 'number' ? b.owner : -1,
+          inFlight: Boolean(b.inFlight),
+          flightType: b.flightType || '',
+          flightTime: Math.round((b.flightTime || 0) * 100) / 100,
+          flightDuration: Math.round((b.flightDuration || 0.5) * 100) / 100,
+          shooterIdx: typeof b.shooterIdx === 'number' ? b.shooterIdx : -1,
+          startX: Math.round((b.startX || 0) * 10) / 10,
+          startY: Math.round((b.startY || 0) * 10) / 10,
+          startZ: Math.round((b.startZ || 0) * 10) / 10,
+          targetX: Math.round((b.targetX || 0) * 10) / 10,
+          targetY: Math.round((b.targetY || 0) * 10) / 10,
+          targetZ: Math.round((b.targetZ || 0) * 10) / 10,
+          points: b.points === 3 ? 3 : 2,
+          willMake: Boolean(b.willMake)
+        },
+        mathState: h2h.cloud.mathState,
+        lastEvent: h2h.cloud.lastEvent
+      };
+    }
+
+    function pushCloudH2hHostRoom(immediate = false) {
+      if (h2h.transport !== 'firestore' || h2h.slot !== 'host' || !h2h.roomCode) return false;
+      const now = performance.now();
+      if (!immediate && now - (h2h.cloud.lastHostSyncAt || 0) < 160) return false;
+      h2h.cloud.lastHostSyncAt = now;
+      h2h.cloud.forceSyncNow = false;
+      return postCloudH2h('H2H_CLOUD_HOST_SYNC', { payload: buildCloudH2hHostPayload() });
+    }
+
+    function emitCloudH2hEvent({ announcer = '', announcerDur = 1.2, tone = '', px = 640, py = 365, pCount = 0, pColor = '' }) {
+      h2h.cloud.eventSeq = (h2h.cloud.eventSeq || 0) + 1;
+      h2h.cloud.lastEvent = {
+        seq: h2h.cloud.eventSeq,
+        announcer,
+        announcerDur,
+        tone,
+        px,
+        py,
+        pCount,
+        pColor
+      };
+      h2h.cloud.forceSyncNow = true;
+      if (announcer) triggerAnnouncer(announcer, announcerDur || 1.2);
+      if (tone) playH2hTone(tone);
+      if (pCount > 0) spawnParticles(px, py, pCount, pColor || '#fb923c', 16, 4);
+    }
+
+    function setupCloudH2hCourtPositions(possessionSide = 'player') {
+      const hTeam = getTeamById(h2h.hostTeamId);
+      const gTeam = getTeamById(h2h.guestTeamId);
+      const prevFouls = [0, 1, 2, 3].map(i => (state.players[i] ? state.players[i].fouls : 0));
+      const prevOuts = [0, 1, 2, 3].map(i => (state.players[i] ? state.players[i].fouledOut : false));
+
+      state.players = [
+        createPlayerEntity(hTeam.players[0], hTeam, 'player', 0, 440, 315),
+        createPlayerEntity(hTeam.players[1], hTeam, 'player', 1, 390, 445),
+        createPlayerEntity(gTeam.players[0], gTeam, 'cpu', 0, 840, 315),
+        createPlayerEntity(gTeam.players[1], gTeam, 'cpu', 1, 890, 445)
+      ];
+      state.players.forEach((p, idx) => {
+        p.fouls = prevFouls[idx];
+        p.fouledOut = prevOuts[idx];
+      });
+
+      const activeHostIdx = !state.players[0].fouledOut ? 0 : 1;
+      const activeGuestIdx = !state.players[2].fouledOut ? 2 : 3;
+      h2h.controlledIdxHost = activeHostIdx;
+      h2h.controlledIdxGuest = activeGuestIdx;
+      state.controlledIdx = h2h.slot === 'guest' ? activeGuestIdx : activeHostIdx;
+      state.graceTimer = 1.1;
+
+      const ownerIdx = possessionSide === 'player' ? activeHostIdx : activeGuestIdx;
+      state.ball.owner = ownerIdx;
+      state.ball.inFlight = false;
+      state.ball.flightType = null;
+      state.ball.shooterIdx = -1;
+      state.ball.x = state.players[ownerIdx].x;
+      state.ball.y = state.players[ownerIdx].y;
+      state.ball.z = 36;
+    }
+
+    function launchH2hClientMatchUI(isCloud) {
+      hideH2hError();
+      if (!h2h.savedLocalTeamId) {
+        h2h.savedLocalTeamId = state.playerTeamId;
+      }
+      state.activeMatchMode = 'h2h';
+      state.winReportedForMatch = false;
+      state.ostTopic = h2h.ostTopic || 'ALL';
+      h2h.myChoiceIdx = null;
+      h2h.myContinued = false;
+      h2h.myPeriodContinued = false;
+      h2h.myRematchRequested = false;
+      h2h.lastInputSig = '';
+
+      state.playerTeamId = h2h.hostTeamId;
+      state.cpuTeamId = h2h.guestTeamId;
+      state.quarter = 1;
+      state.clock = CONFIG.QUARTER_DURATION;
+      state.mathTimer = CONFIG.MATH_INTERVAL;
+      state.playerScore = 0;
+      state.cpuScore = 0;
+      state.playerTurbo = 100;
+      state.cpuTurbo = 100;
+      state.playerStreak = 0;
+      state.cpuStreak = 0;
+      state.particles = [];
+      state.rimFlexLeft = 0;
+      state.rimFlexRight = 0;
+      state.shakeTimer = 0;
+      state.pendingQuarterEnd = false;
+      state.forfeitLoss = false;
+      state.mathAnswered = false;
+      state.players = [];
+
+      const hTeam = getTeamById(h2h.hostTeamId);
+      const gTeam = getTeamById(h2h.guestTeamId);
+      if (isCloud && h2h.slot === 'host') {
+        setupCloudH2hCourtPositions('player');
+      } else {
+        state.players = [
+          createPlayerEntity(hTeam.players[0], hTeam, 'player', 0, 440, 315),
+          createPlayerEntity(hTeam.players[1], hTeam, 'player', 1, 390, 445),
+          createPlayerEntity(gTeam.players[0], gTeam, 'cpu', 0, 840, 315),
+          createPlayerEntity(gTeam.players[1], gTeam, 'cpu', 1, 890, 445)
+        ];
+        state.controlledIdx = h2h.slot === 'guest' ? 2 : 0;
+      }
+
+      const pBadge = document.getElementById('hudPlayerBadge');
+      pBadge.textContent = hTeam.id;
+      pBadge.style.background = hTeam.primary;
+      document.getElementById('hudPlayerName').textContent =
+        `${hTeam.name.toUpperCase()}${h2h.slot === 'host' ? ' (YOU)' : ''}`;
+
+      const cBadge = document.getElementById('hudCpuBadge');
+      cBadge.textContent = gTeam.id;
+      cBadge.style.background = gTeam.primary;
+      document.getElementById('hudCpuName').textContent =
+        `${gTeam.name.toUpperCase()}${h2h.slot === 'guest' ? ' (YOU)' : ''}`;
+
+      const pauseSaveBtn = document.getElementById('pauseSaveLadderBtn');
+      const pauseTopicBtn = document.getElementById('pauseChangeTopicBtn');
+      if (pauseSaveBtn) pauseSaveBtn.classList.add('hidden');
+      if (pauseTopicBtn) pauseTopicBtn.classList.add('hidden');
+
+      document.getElementById('menuOverlay').classList.add('hidden');
+      document.getElementById('teamSelectModal').classList.add('hidden');
+      document.getElementById('topicSelectModal').classList.add('hidden');
+      document.getElementById('mathModal').classList.add('hidden');
+      document.getElementById('periodModal').classList.add('hidden');
+      document.getElementById('pauseModal').classList.add('hidden');
+      document.getElementById('topHud').classList.remove('hidden');
+      document.getElementById('bottomControlsBar').classList.remove('hidden');
+
+      state.mode = 'PLAYING';
+      resizeCanvas();
+      updateHud();
+      updateTouchControlsVisibility();
+      playTone(520, 'triangle', 0.22, 0.16, 780);
+    }
+
+    function startCloudH2hMatchAsHost() {
+      if (h2h.slot !== 'host' || !h2h.guest || !h2h.guest.connected) return;
+      h2h.cloud.matchSeq = (h2h.cloud.matchSeq || 0) + 1;
+      h2h.cloud.phase = 'PLAYING';
+      h2h.cloud.hostStats = { dunks: 0, blocks: 0, mathCorrect: 0, mathTotal: 0 };
+      h2h.cloud.guestStats = { dunks: 0, blocks: 0, mathCorrect: 0, mathTotal: 0 };
+      h2h.cloud.periodHostContinued = false;
+      h2h.cloud.periodGuestContinued = false;
+      h2h.cloud.rematchHostReady = false;
+      h2h.cloud.rematchGuestReady = false;
+      h2h.cloud.hostFouledOutBoth = false;
+      h2h.cloud.guestFouledOutBoth = false;
+      h2h.cloud.isForfeit = false;
+      h2h.cloud.winner = '';
+      h2h.cloud.mathState = {
+        seq: h2h.cloud.mathSeq || 0,
+        active: false,
+        problemId: '',
+        choiceOrder: [0, 1, 2, 3],
+        hostAnswered: false,
+        hostContinued: false,
+        guestAnswered: false,
+        guestContinued: false,
+        guestProcessedSeq: 0,
+        guestChoiceIdx: -1,
+        guestIsCorrect: false,
+        guestFoulMsg: ''
+      };
+      launchH2hClientMatchUI(true);
+      emitCloudH2hEvent({ announcer: '2P HEAD-TO-HEAD TIP OFF!', announcerDur: 1.35, tone: 'tipoff' });
+      pushCloudH2hHostRoom(true);
+    }
+
+    function triggerCloudH2hMathTimeout() {
+      if (h2h.cloud.phase !== 'PLAYING') return;
+      const pool = h2h.ostTopic === 'ALL'
+        ? (window.OST_PROBLEMS || [])
+        : (window.OST_PROBLEMS || []).filter(p => p.topic === h2h.ostTopic);
+      if (!pool.length) {
+        state.mathTimer = CONFIG.MATH_INTERVAL;
+        return;
+      }
+      if (!state.topicQueues[h2h.ostTopic] || state.topicQueues[h2h.ostTopic].length === 0) {
+        state.topicQueues[h2h.ostTopic] = shuffleArray(pool.map(p => p.id));
+      }
+      const nextId = state.topicQueues[h2h.ostTopic].shift();
+      const raw = pool.find(p => p.id === nextId) || pool[0];
+      const choiceOrder = shuffleArray([0, 1, 2, 3]);
+      const seq = (h2h.cloud.mathSeq || 0) + 1;
+      h2h.cloud.mathSeq = seq;
+      h2h.cloud.phase = 'MATH_TIMEOUT';
+      h2h.cloud.mathState = {
+        seq,
+        active: true,
+        problemId: raw.id,
+        choiceOrder,
+        hostAnswered: false,
+        hostContinued: false,
+        guestAnswered: false,
+        guestContinued: false,
+        guestProcessedSeq: 0,
+        guestChoiceIdx: -1,
+        guestIsCorrect: false,
+        guestFoulMsg: ''
+      };
+      h2h.cloud.lastShownMathSeq = seq;
+      h2h.cloud.lastFeedbackMathSeq = 0;
+
+      const prob = buildProblemWithOrder(raw.id, choiceOrder);
+      renderH2hMathStart({
+        problem: prob,
+        status: {
+          hostAnswered: false,
+          hostContinued: false,
+          guestAnswered: false,
+          guestContinued: false
+        }
+      });
+      pushCloudH2hHostRoom(true);
+    }
+
+    function evaluateCloudH2hMathForSlot(slot, choiceIndex) {
+      const ms = h2h.cloud.mathState;
+      const prob = buildProblemWithOrder(ms.problemId, ms.choiceOrder);
+      if (!prob) return { isCorrect: false, foulMsg: '', displayCorrectIndex: 0, explanation: '' };
+      const isCorrect = choiceIndex === prob.displayCorrectIndex;
+      const stats = slot === 'host' ? h2h.cloud.hostStats : h2h.cloud.guestStats;
+      stats.mathTotal++;
+
+      let foulMsg = 'Squad stamina reduced by 50%.';
+      if (isCorrect) {
+        stats.mathCorrect++;
+        if (slot === 'host') {
+          state.playerTurbo = 100;
+          state.playerStreak = Math.min(CONFIG.ON_FIRE_REQ, state.playerStreak + 1);
+        } else {
+          state.cpuTurbo = 100;
+          state.cpuStreak = Math.min(CONFIG.ON_FIRE_REQ, state.cpuStreak + 1);
+        }
+      } else {
+        const indices = slot === 'host' ? [0, 1] : [2, 3];
+        const activeIdx = slot === 'host' ? h2h.controlledIdxHost : h2h.controlledIdxGuest;
+        if (slot === 'host') state.playerTurbo = Math.max(0, state.playerTurbo * 0.5);
+        else state.cpuTurbo = Math.max(0, state.cpuTurbo * 0.5);
+
+        const activePlayers = indices.map(i => state.players[i]).filter(p => p && !p.fouledOut);
+        const target = (state.players[activeIdx] && !state.players[activeIdx].fouledOut)
+          ? state.players[activeIdx]
+          : activePlayers[0];
+
+        if (target) {
+          target.fouls = (target.fouls || 0) + 1;
+          if (target.fouls >= 4) {
+            target.fouledOut = true;
+            foulMsg = `${target.name} picked up Foul #4 and FOULED OUT!`;
+            const remainingIdx = indices.find(i => state.players[i] && !state.players[i].fouledOut);
+            if (remainingIdx !== undefined) {
+              if (slot === 'host') {
+                h2h.controlledIdxHost = remainingIdx;
+                state.controlledIdx = remainingIdx;
+              } else {
+                h2h.controlledIdxGuest = remainingIdx;
+              }
+              const targetArrayIdx = slot === 'host' ? target.idx : target.idx + 2;
+              if (state.ball.owner === targetArrayIdx) {
+                state.ball.owner = remainingIdx;
+              }
+              foulMsg += ` Playing 1-on-2 with ${state.players[remainingIdx].name}!`;
+            } else {
+              if (slot === 'host') h2h.cloud.hostFouledOutBoth = true;
+              else h2h.cloud.guestFouledOutBoth = true;
+              foulMsg += ' Both players fouled out — FORFEIT!';
+            }
+          } else {
+            foulMsg = `FOUL on ${target.name} (${target.fouls}/4 fouls)!`;
+          }
+        }
+      }
+      return {
+        isCorrect,
+        foulMsg,
+        displayCorrectIndex: prob.displayCorrectIndex,
+        explanation: prob.explanation,
+        topic: prob.topic,
+        questionId: prob.id
+      };
+    }
+
+    function maybeResolveCloudH2hMathContinueBarrier() {
+      const ms = h2h.cloud.mathState;
+      if (h2h.cloud.phase !== 'MATH_TIMEOUT' || !ms.active) return;
+      if (!ms.hostContinued || !ms.guestContinued) return;
+
+      ms.active = false;
+      if (h2h.cloud.hostFouledOutBoth || h2h.cloud.guestFouledOutBoth) {
+        state.pendingQuarterEnd = false;
+        h2h.cloud.phase = 'GAME_OVER';
+        h2h.cloud.isForfeit = true;
+        if (h2h.cloud.hostFouledOutBoth && h2h.cloud.guestFouledOutBoth) {
+          h2h.cloud.winner = state.playerScore > state.cpuScore ? 'host' : state.cpuScore > state.playerScore ? 'guest' : 'tie';
+        } else {
+          h2h.cloud.winner = h2h.cloud.hostFouledOutBoth ? 'guest' : 'host';
+        }
+        renderH2hPeriodModal({
+          phase: 'GAME_OVER',
+          isForfeit: true,
+          quarter: state.quarter,
+          playerScore: state.playerScore,
+          cpuScore: state.cpuScore,
+          winner: h2h.cloud.winner,
+          hostStats: h2h.cloud.hostStats,
+          guestStats: h2h.cloud.guestStats,
+          hostContinued: false,
+          guestContinued: false
+        });
+        pushCloudH2hHostRoom(true);
+        return;
+      }
+
+      state.mathTimer = CONFIG.MATH_INTERVAL;
+      if (state.pendingQuarterEnd) {
+        state.pendingQuarterEnd = false;
+        if (state.quarter < 4 || state.playerScore === state.cpuScore) {
+          h2h.cloud.phase = 'PERIOD_BREAK';
+          h2h.cloud.periodHostContinued = false;
+          h2h.cloud.periodGuestContinued = false;
+          h2h.periodContinued = { host: false, guest: false };
+          renderH2hPeriodModal({
+            phase: 'PERIOD_BREAK',
+            isForfeit: false,
+            quarter: state.quarter,
+            playerScore: state.playerScore,
+            cpuScore: state.cpuScore,
+            winner: '',
+            hostStats: h2h.cloud.hostStats,
+            guestStats: h2h.cloud.guestStats,
+            hostContinued: false,
+            guestContinued: false
+          });
+        } else {
+          h2h.cloud.phase = 'GAME_OVER';
+          h2h.cloud.isForfeit = false;
+          h2h.cloud.winner = state.playerScore > state.cpuScore ? 'host' : 'guest';
+          renderH2hPeriodModal({
+            phase: 'GAME_OVER',
+            isForfeit: false,
+            quarter: state.quarter,
+            playerScore: state.playerScore,
+            cpuScore: state.cpuScore,
+            winner: h2h.cloud.winner,
+            hostStats: h2h.cloud.hostStats,
+            guestStats: h2h.cloud.guestStats,
+            hostContinued: false,
+            guestContinued: false
+          });
+        }
+        pushCloudH2hHostRoom(true);
+        return;
+      }
+
+      h2h.cloud.phase = 'PLAYING';
+      state.graceTimer = 1.1;
+      document.getElementById('mathModal').classList.add('hidden');
+      state.mathAnswered = false;
+      h2h.myChoiceIdx = null;
+      h2h.myContinued = false;
+      state.mode = 'PLAYING';
+      updateHud();
+      updateTouchControlsVisibility();
+      emitCloudH2hEvent({ announcer: 'BOTH READY — PLAY!', announcerDur: 1.0, tone: 'resume' });
+      pushCloudH2hHostRoom(true);
+    }
+
+    function maybeResolveCloudH2hPeriodBarrier() {
+      if (h2h.cloud.phase !== 'PERIOD_BREAK') return;
+      if (!h2h.cloud.periodHostContinued || !h2h.cloud.periodGuestContinued) return;
+
+      state.quarter++;
+      state.clock = state.quarter <= 4 ? state.quarterLen : 60;
+      state.mathTimer = CONFIG.MATH_INTERVAL;
+      state.pendingQuarterEnd = false;
+      h2h.cloud.periodHostContinued = false;
+      h2h.cloud.periodGuestContinued = false;
+      setupCloudH2hCourtPositions(state.quarter % 2 === 1 ? 'player' : 'cpu');
+      h2h.cloud.phase = 'PLAYING';
+
+      document.getElementById('periodModal').classList.add('hidden');
+      state.mode = 'PLAYING';
+      updateHud();
+      updateTouchControlsVisibility();
+      emitCloudH2hEvent({
+        announcer: state.quarter <= 4 ? `QUARTER ${state.quarter}!` : 'OVERTIME!',
+        announcerDur: 1.2,
+        tone: 'tipoff'
+      });
+      pushCloudH2hHostRoom(true);
+    }
+
+    function handleCloudH2hOutgoing(payload) {
+      const type = String(payload.type || '');
+      if (type === 'h2h:lobby_update') {
+        if (h2h.slot === 'host') {
+          if (typeof payload.playerName === 'string' && payload.playerName.trim()) {
+            h2h.hostName = payload.playerName.trim().slice(0, 24);
+          }
+          if (typeof payload.teamId === 'string' && payload.teamId.trim()) {
+            h2h.hostTeamId = payload.teamId.trim().toUpperCase();
+          }
+          if (typeof payload.ostTopic === 'string' && payload.ostTopic.trim()) {
+            h2h.ostTopic = payload.ostTopic.trim().toUpperCase();
+          }
+          h2h.host = { name: h2h.hostName, teamId: h2h.hostTeamId, connected: true };
+          pushCloudH2hHostRoom(true);
+        } else if (h2h.slot === 'guest') {
+          if (typeof payload.playerName === 'string' && payload.playerName.trim()) {
+            h2h.guestName = payload.playerName.trim().slice(0, 24);
+          }
+          if (typeof payload.teamId === 'string' && payload.teamId.trim()) {
+            h2h.guestTeamId = payload.teamId.trim().toUpperCase();
+          }
+          h2h.guest = { name: h2h.guestName, teamId: h2h.guestTeamId, connected: true };
+          pushCloudH2hGuestSlot();
+        }
+        renderH2hLobbyUI();
+        return true;
+      }
+
+      if (type === 'h2h:start') {
+        if (h2h.slot === 'host' && h2h.guest && h2h.guest.connected) {
+          startCloudH2hMatchAsHost();
+          return true;
+        }
+        return false;
+      }
+
+      if (type === 'h2h:input') {
+        if (h2h.slot === 'guest') {
+          h2h.cloud.guestInput = {
+            ix: typeof payload.ix === 'number' ? payload.ix : 0,
+            iy: typeof payload.iy === 'number' ? payload.iy : 0,
+            turbo: Boolean(payload.turbo)
+          };
+          return pushCloudH2hGuestSlot({
+            ix: h2h.cloud.guestInput.ix,
+            iy: h2h.cloud.guestInput.iy,
+            turbo: h2h.cloud.guestInput.turbo
+          });
+        }
+        return true;
+      }
+
+      if (type === 'h2h:action') {
+        if (h2h.slot === 'host') {
+          executeCloudH2hSlotAction('host', String(payload.action || ''));
+          return true;
+        }
+        if (h2h.slot === 'guest') {
+          return pushCloudH2hGuestSlot({ action: String(payload.action || '') });
+        }
+        return false;
+      }
+
+      if (type === 'h2h:math_answer') {
+        const choiceIdx = Number(payload.choiceIndex);
+        if (!Number.isInteger(choiceIdx) || choiceIdx < 0 || choiceIdx > 3) return false;
+        if (h2h.slot === 'host') {
+          if (h2h.cloud.phase !== 'MATH_TIMEOUT' || h2h.cloud.mathState.hostAnswered) return false;
+          h2h.cloud.mathState.hostAnswered = true;
+          const res = evaluateCloudH2hMathForSlot('host', choiceIdx);
+          renderH2hMathFeedback({
+            choiceIndex: choiceIdx,
+            isCorrect: res.isCorrect,
+            displayCorrectIndex: res.displayCorrectIndex,
+            explanation: res.explanation,
+            foulMsg: res.foulMsg,
+            topic: res.topic,
+            questionId: res.questionId
+          });
+          h2h.mathStatus.hostAnswered = true;
+          renderMathSyncBar();
+          pushCloudH2hHostRoom(true);
+          return true;
+        }
+        if (h2h.slot === 'guest') {
+          h2h.cloud.guestMathSeq = h2h.cloud.mathState.seq;
+          h2h.cloud.guestMathAnswered = true;
+          h2h.cloud.guestMathChoiceIdx = choiceIdx;
+          h2h.cloud.guestMathContinued = false;
+          h2h.mathStatus.guestAnswered = true;
+          renderMathSyncBar();
+          return pushCloudH2hGuestSlot();
+        }
+        return false;
+      }
+
+      if (type === 'h2h:math_continue') {
+        if (h2h.slot === 'host') {
+          if (h2h.cloud.phase !== 'MATH_TIMEOUT' || !h2h.cloud.mathState.hostAnswered) return false;
+          h2h.cloud.mathState.hostContinued = true;
+          h2h.mathStatus.hostContinued = true;
+          renderMathSyncBar();
+          maybeResolveCloudH2hMathContinueBarrier();
+          pushCloudH2hHostRoom(true);
+          return true;
+        }
+        if (h2h.slot === 'guest') {
+          h2h.cloud.guestMathSeq = h2h.cloud.mathState.seq;
+          h2h.cloud.guestMathContinued = true;
+          h2h.mathStatus.guestContinued = true;
+          renderMathSyncBar();
+          return pushCloudH2hGuestSlot();
+        }
+        return false;
+      }
+
+      if (type === 'h2h:period_continue') {
+        if (h2h.slot === 'host') {
+          if (h2h.cloud.phase !== 'PERIOD_BREAK') return false;
+          h2h.cloud.periodHostContinued = true;
+          h2h.periodContinued.host = true;
+          renderPeriodSyncBar('period');
+          maybeResolveCloudH2hPeriodBarrier();
+          pushCloudH2hHostRoom(true);
+          return true;
+        }
+        if (h2h.slot === 'guest') {
+          h2h.cloud.guestPeriodQuarter = state.quarter;
+          h2h.cloud.guestPeriodContinued = true;
+          h2h.periodContinued.guest = true;
+          renderPeriodSyncBar('period');
+          return pushCloudH2hGuestSlot();
+        }
+        return false;
+      }
+
+      if (type === 'h2h:rematch') {
+        if (h2h.slot === 'host') {
+          if (h2h.cloud.phase !== 'GAME_OVER') return false;
+          h2h.cloud.rematchHostReady = true;
+          h2h.rematchReady.host = true;
+          renderPeriodSyncBar('rematch');
+          if (h2h.cloud.rematchHostReady && h2h.cloud.rematchGuestReady) {
+            startCloudH2hMatchAsHost();
+          } else {
+            pushCloudH2hHostRoom(true);
+          }
+          return true;
+        }
+        if (h2h.slot === 'guest') {
+          h2h.cloud.guestRematchMatchSeq = h2h.cloud.matchSeq;
+          h2h.cloud.guestRematchReady = true;
+          h2h.rematchReady.guest = true;
+          renderPeriodSyncBar('rematch');
+          return pushCloudH2hGuestSlot();
+        }
+        return false;
+      }
+
+      return false;
+    }
+
+    function executeCloudH2hSlotAction(slot, action) {
+      if (state.mode !== 'PLAYING' || h2h.cloud.phase !== 'PLAYING') return;
+      const controlledIdx = slot === 'host' ? h2h.controlledIdxHost : h2h.controlledIdxGuest;
+      const me = state.players[controlledIdx];
+      if (!me || me.fouledOut || me.knockdownTimer > 0) return;
+
+      const teamIndices = slot === 'host' ? [0, 1] : [2, 3];
+      const hasBall = !state.ball.inFlight && state.ball.owner === controlledIdx;
+      const teamHasBall = !state.ball.inFlight && teamIndices.includes(state.ball.owner);
+      const mateIdx = controlledIdx === teamIndices[0] ? teamIndices[1] : teamIndices[0];
+      const mateAvailable = Boolean(state.players[mateIdx] && !state.players[mateIdx].fouledOut);
+
+      if (action === 'shoot') {
+        if (hasBall && me.z === 0) {
+          cloudLaunchShot(controlledIdx);
+        } else if (!teamHasBall && me.z === 0) {
+          cloudTriggerBlockJump(controlledIdx);
+        }
+      } else if (action === 'alleyoop') {
+        if (hasBall && me.z === 0) {
+          if (!mateAvailable) {
+            emitCloudH2hEvent({ announcer: 'NO TEAMMATE AVAILABLE!', announcerDur: 0.9 });
+            return;
+          }
+          cloudLaunchAlleyOop(controlledIdx, mateIdx);
+        } else if (teamHasBall && !hasBall && mateAvailable && state.players[mateIdx].z === 0 && me.z === 0) {
+          cloudLaunchAlleyOop(mateIdx, controlledIdx);
+        } else if (!teamHasBall && me.z === 0) {
+          cloudAttemptSteal(controlledIdx);
+        }
+      } else if (action === 'pass') {
+        const turboHeld = slot === 'host'
+          ? Boolean(keys['ShiftLeft'] || keys['ShiftRight'] || touchInput.turboHeld)
+          : Boolean(h2h.cloud.guestInput.turbo);
+        if (hasBall && me.z === 0) {
+          if (!mateAvailable) {
+            emitCloudH2hEvent({ announcer: 'NO TEAMMATE AVAILABLE!', announcerDur: 0.9 });
+            return;
+          }
+          if (turboHeld) cloudLaunchAlleyOop(controlledIdx, mateIdx);
+          else cloudLaunchPass(controlledIdx, mateIdx);
+        } else if (teamHasBall && !hasBall) {
+          if (mateAvailable && state.players[mateIdx].z === 0 && me.z === 0) {
+            if (turboHeld) cloudLaunchAlleyOop(mateIdx, controlledIdx);
+            else cloudLaunchPass(mateIdx, controlledIdx);
+          }
+        } else if (!teamHasBall && me.z === 0) {
+          cloudAttemptSteal(controlledIdx);
+        }
+      } else if (action === 'switch') {
+        if (!hasBall && mateAvailable) {
+          if (slot === 'host') {
+            h2h.controlledIdxHost = mateIdx;
+            state.controlledIdx = mateIdx;
+          } else {
+            h2h.controlledIdxGuest = mateIdx;
+          }
+          emitCloudH2hEvent({ tone: 'switch' });
+        }
+      }
+    }
+
+    function cloudLaunchPass(fromIdx, toIdx) {
+      const passer = state.players[fromIdx];
+      const receiver = state.players[toIdx];
+      if (!passer || !receiver) return;
+      state.ball.owner = -1;
+      state.ball.inFlight = true;
+      state.ball.flightType = 'pass';
+      state.ball.shooterIdx = toIdx;
+      state.ball.startX = passer.x;
+      state.ball.startY = passer.y;
+      state.ball.startZ = passer.z + 45;
+      state.ball.targetX = receiver.x;
+      state.ball.targetY = receiver.y;
+      state.ball.targetZ = 45;
+      state.ball.flightTime = 0;
+      state.ball.flightDuration = Math.max(0.18, Math.min(0.42, Math.hypot(receiver.x - passer.x, receiver.y - passer.y) / 1100));
+      if (passer.side === 'player') {
+        h2h.controlledIdxHost = toIdx;
+        state.controlledIdx = toIdx;
+      } else {
+        h2h.controlledIdxGuest = toIdx;
+      }
+      emitCloudH2hEvent({ tone: 'pass' });
+    }
+
+    function cloudLaunchAlleyOop(passerIdx, finisherIdx) {
+      const passer = state.players[passerIdx];
+      const finisher = state.players[finisherIdx];
+      if (!passer || !finisher) return;
+      const isPlayerSide = passer.side === 'player';
+      const hoopX = isPlayerSide ? CONFIG.COURT.RIGHT_HOOP_X : CONFIG.COURT.LEFT_HOOP_X;
+      const hoopY = CONFIG.COURT.HOOP_Y;
+      const dist = Math.hypot(hoopX - finisher.x, hoopY - finisher.y);
+      const maxAlleyDist = CONFIG.DUNK_RANGE + 55;
+      if (dist > maxAlleyDist || finisher.dunk < CONFIG.DUNK_MIN_RATING) {
+        cloudLaunchPass(passerIdx, finisherIdx);
+        if (dist > maxAlleyDist) {
+          emitCloudH2hEvent({ announcer: 'TOO FAR FOR ALLEY-OOP!', announcerDur: 0.95 });
+        }
+        return;
+      }
+      const catchX = hoopX + (isPlayerSide ? -68 : 68);
+      const catchY = hoopY + (finisher.y >= hoopY ? 10 : -10);
+      const lobDur = Math.max(0.42, Math.min(0.65, Math.hypot(catchX - passer.x, catchY - passer.y) / 920));
+      finisher.facing = hoopX >= finisher.x ? 1 : -1;
+      finisher.vz = CONFIG.DUNK_JUMP_VEL * 0.96;
+      finisher.vx = (catchX - finisher.x) / lobDur;
+      finisher.vy = (catchY - finisher.y) / lobDur;
+      finisher.dunkType = finisher.dunkStyle || 'windmill';
+      finisher.dunkTimer = lobDur + 0.45;
+
+      state.ball.owner = -1;
+      state.ball.inFlight = true;
+      state.ball.flightType = 'alley_lob';
+      state.ball.shooterIdx = finisherIdx;
+      state.ball.startX = passer.x;
+      state.ball.startY = passer.y;
+      state.ball.startZ = passer.z + 52;
+      state.ball.targetX = catchX;
+      state.ball.targetY = catchY;
+      state.ball.targetZ = 104;
+      state.ball.flightTime = 0;
+      state.ball.flightDuration = lobDur;
+
+      if (passer.side === 'player') {
+        h2h.controlledIdxHost = finisherIdx;
+        state.controlledIdx = finisherIdx;
+      } else {
+        h2h.controlledIdxGuest = finisherIdx;
+      }
+      emitCloudH2hEvent({
+        announcer: 'ALLEY-OOP LOB!',
+        announcerDur: 1.0,
+        tone: 'oop',
+        px: passer.x,
+        py: passer.y - 25,
+        pCount: 10,
+        pColor: '#38bdf8'
+      });
+    }
+
+    function cloudAttemptSteal(defenderIdx) {
+      const defP = state.players[defenderIdx];
+      if (!defP || defP.stunTimer > 0) return;
+      defP.stunTimer = 0.32;
+      defP.vx += defP.facing * 120;
+      emitCloudH2hEvent({ tone: 'steal_swipe' });
+
+      if (state.ball.inFlight || state.ball.owner < 0 || state.graceTimer > 0) return;
+      const handler = state.players[state.ball.owner];
+      if (!handler || handler.side === defP.side) return;
+      const dist = Math.hypot(handler.x - defP.x, handler.y - defP.y);
+      if (dist < 64) {
+        const stealChance = 0.34 + (defP.def - 75) * 0.006;
+        if (Math.random() < stealChance) {
+          handler.knockdownTimer = 0.55;
+          handler.knockdownDir = handler.x >= defP.x ? 1 : -1;
+          handler.vx = handler.knockdownDir * 140;
+          state.ball.owner = defenderIdx;
+          if (defP.side === 'player') {
+            h2h.controlledIdxHost = defenderIdx;
+            state.controlledIdx = defenderIdx;
+          } else {
+            h2h.controlledIdxGuest = defenderIdx;
+          }
+          state.graceTimer = 0.75;
+          emitCloudH2hEvent({
+            announcer: 'PICKPOCKET! STOLEN!',
+            announcerDur: 1.15,
+            tone: 'steal_hit',
+            px: handler.x,
+            py: handler.y,
+            pCount: 14,
+            pColor: '#facc15'
+          });
+        }
+      }
+    }
+
+    function cloudTriggerBlockJump(blockerIdx) {
+      const blocker = state.players[blockerIdx];
+      if (!blocker || blocker.z > 0 || blocker.stunTimer > 0) return;
+      const defScale = 0.94 + ((blocker.def || 78) / 100) * 0.22;
+      blocker.vz = CONFIG.SHOT_JUMP_VEL * defScale;
+      blocker.blockingTimer = 0.68;
+      blocker.swatSwing = 0;
+
+      const targetX = state.ball.inFlight
+        ? state.ball.x
+        : (state.ball.owner >= 0 && state.players[state.ball.owner] ? state.players[state.ball.owner].x : blocker.x);
+      const targetY = state.ball.inFlight
+        ? state.ball.y
+        : (state.ball.owner >= 0 && state.players[state.ball.owner] ? state.players[state.ball.owner].y : blocker.y);
+
+      const dx = targetX - blocker.x;
+      const dy = targetY - blocker.y;
+      const dist = Math.hypot(dx, dy);
+      if (dist > 4 && dist < 155) {
+        blocker.vx += (dx / dist) * 155;
+        blocker.vy += (dy / dist) * 155;
+        blocker.facing = dx >= 0 ? 1 : -1;
+      }
+      emitCloudH2hEvent({ tone: 'jump' });
+    }
+
+    function cloudLaunchShot(shooterIdx) {
+      const shooter = state.players[shooterIdx];
+      if (!shooter) return;
+      const isPlayerSide = shooter.side === 'player';
+      const hoopX = isPlayerSide ? CONFIG.COURT.RIGHT_HOOP_X : CONFIG.COURT.LEFT_HOOP_X;
+      const hoopY = CONFIG.COURT.HOOP_Y;
+      const distToHoop = Math.hypot(hoopX - shooter.x, hoopY - shooter.y);
+      const isThree = distToHoop > CONFIG.THREE_PT_RADIUS;
+      const isDunk = !isThree && distToHoop <= CONFIG.DUNK_RANGE && shooter.dunk >= CONFIG.DUNK_MIN_RATING;
+
+      let minDefDist = 999;
+      state.players.forEach(opp => {
+        if (!opp.fouledOut && opp.side !== shooter.side && opp.knockdownTimer <= 0) {
+          const d = Math.hypot(opp.x - shooter.x, opp.y - shooter.y);
+          if (d < minDefDist) minDefDist = d;
+        }
+      });
+
+      const teamStreak = isPlayerSide ? state.playerStreak : state.cpuStreak;
+      const isOnFire = teamStreak >= CONFIG.ON_FIRE_REQ;
+      const isHeatingUp = teamStreak >= CONFIG.HEATING_UP_REQ;
+
+      let makeProb = 0.45;
+      if (isDunk) makeProb = CONFIG.SHOT_TUNING.dunkBase + (shooter.dunk - 75) * 0.005;
+      else if (distToHoop < 155) makeProb = CONFIG.SHOT_TUNING.layupBase + (shooter.dunk - 75) * 0.004;
+      else if (!isThree) makeProb = CONFIG.SHOT_TUNING.midBase + (shooter.three - 70) * 0.006;
+      else makeProb = CONFIG.SHOT_TUNING.threeBase + (shooter.three - 70) * 0.007;
+
+      if (isOnFire) makeProb += CONFIG.SHOT_TUNING.onFireBoost;
+      else if (isHeatingUp) makeProb += 0.08;
+      if (minDefDist < 95) {
+        makeProb -= (1 - minDefDist / 95) * CONFIG.SHOT_TUNING.contestPenaltyMax;
+      }
+      makeProb = Math.max(0.14, Math.min(0.95, makeProb));
+      const willMake = Math.random() < makeProb;
+      shooter.facing = hoopX >= shooter.x ? 1 : -1;
+
+      if (isDunk) {
+        shooter.vz = CONFIG.DUNK_JUMP_VEL;
+        shooter.dunkType = shooter.dunkStyle || 'tomahawk';
+        shooter.dunkTimer = 0.92;
+        const flightDur = 0.86;
+        const rimFrontX = hoopX + (isPlayerSide ? -18 : 18);
+        shooter.vx = (rimFrontX - shooter.x) / flightDur;
+        shooter.vy = (hoopY - shooter.y) / flightDur;
+
+        state.ball.owner = -1;
+        state.ball.inFlight = true;
+        state.ball.flightType = 'dunk';
+        state.ball.shooterIdx = shooterIdx;
+        state.ball.points = 2;
+        state.ball.willMake = willMake;
+        state.ball.startX = shooter.x;
+        state.ball.startY = shooter.y;
+        state.ball.startZ = 54;
+        state.ball.targetX = hoopX;
+        state.ball.targetY = hoopY;
+        state.ball.targetZ = 108;
+        state.ball.flightTime = 0;
+        state.ball.flightDuration = flightDur;
+
+        const dunkCallouts = ['BOOMSHAKALAKA!', 'MONSTER JAM!', 'THROWN DOWN!', 'RIM ROCKER!'];
+        emitCloudH2hEvent({
+          announcer: dunkCallouts[Math.floor(Math.random() * dunkCallouts.length)],
+          announcerDur: 1.25,
+          tone: 'dunk_launch'
+        });
+      } else {
+        shooter.vz = CONFIG.SHOT_JUMP_VEL;
+        const flightDur = Math.max(0.55, Math.min(0.95, 0.5 + distToHoop / 950));
+        state.ball.owner = -1;
+        state.ball.inFlight = true;
+        state.ball.flightType = 'shot';
+        state.ball.shooterIdx = shooterIdx;
+        state.ball.points = isThree ? 3 : 2;
+        state.ball.willMake = willMake;
+        state.ball.startX = shooter.x;
+        state.ball.startY = shooter.y;
+        state.ball.startZ = 62;
+        state.ball.targetX = hoopX + (willMake ? 0 : Math.random() < 0.5 ? -18 : 18);
+        state.ball.targetY = hoopY + (willMake ? 0 : (Math.random() - 0.5) * 16);
+        state.ball.targetZ = 108;
+        state.ball.flightTime = 0;
+        state.ball.flightDuration = flightDur;
+
+        emitCloudH2hEvent({
+          announcer: isThree ? 'FROM DOWNTOWN!' : '',
+          announcerDur: 1.05,
+          tone: 'jump'
+        });
+      }
+    }
+
+    function cloudCheckAerialBlockCollision() {
+      const b = state.ball;
+      if (!b.inFlight || (b.flightType !== 'shot' && b.flightType !== 'dunk')) return;
+      const shooter = state.players[b.shooterIdx];
+      if (!shooter) return;
+
+      const t = b.flightDuration > 0 ? b.flightTime / b.flightDuration : 0;
+      const isDescendingShot = b.flightType === 'shot' && t > 0.56 && t <= 0.96;
+      if (!isDescendingShot && b.flightTime > b.flightDuration * 0.72) return;
+
+      let goaltendTriggered = false;
+      state.players.forEach((defP, defArrIdx) => {
+        if (goaltendTriggered || defP.fouledOut || defP.side === shooter.side || defP.blockingTimer <= 0 || defP.z < 18) return;
+        const distXY = Math.hypot(defP.x - b.x, defP.y - b.y);
+        const distZ = Math.abs((defP.z + 55) - b.z);
+        if (distXY < CONFIG.BLOCK_RANGE && distZ < CONFIG.BLOCK_Z_TOLERANCE) {
+          if (isDescendingShot) {
+            const goaltendChance = 0.28 + (defP.def - 75) * 0.004;
+            if (Math.random() < goaltendChance) {
+              goaltendTriggered = true;
+              defP.blockingTimer = 0.15;
+              defP.swatSwing = 1;
+              b.inFlight = false;
+              b.flightType = null;
+              b.owner = defArrIdx;
+              if (defP.side === 'player') {
+                h2h.controlledIdxHost = defArrIdx;
+                state.controlledIdx = defArrIdx;
+              } else {
+                h2h.controlledIdxGuest = defArrIdx;
+              }
+              state.graceTimer = 1.0;
+
+              if (shooter.side === 'player') {
+                state.playerScore += b.points;
+                state.playerStreak++;
+              } else {
+                state.cpuScore += b.points;
+                state.cpuStreak++;
+              }
+              emitCloudH2hEvent({
+                announcer: 'GOALTENDING! COUNT IT!',
+                announcerDur: 1.35,
+                tone: 'swish',
+                px: b.x,
+                py: b.y - b.z * 0.5,
+                pCount: 16,
+                pColor: '#facc15'
+              });
+            }
+            return;
+          }
+
+          const posterChance = b.flightType === 'dunk'
+            ? Math.max(0.18, Math.min(0.65, (shooter.dunk - defP.def + 20) * 0.015))
+            : 0;
+
+          if (b.flightType === 'dunk' && Math.random() < posterChance) {
+            defP.blockingTimer = 0;
+            defP.knockdownTimer = 0.75;
+            defP.knockdownDir = defP.x >= shooter.x ? 1 : -1;
+            defP.vx = defP.knockdownDir * 170;
+            emitCloudH2hEvent({
+              announcer: 'POSTERIZED! FACIAL SLAM!',
+              announcerDur: 1.35,
+              tone: 'dunk_make',
+              px: defP.x,
+              py: defP.y - 30,
+              pCount: 18,
+              pColor: '#fb923c'
+            });
+          } else {
+            defP.blockingTimer = 0.2;
+            defP.swatSwing = 1;
+            if (defP.side === 'player') h2h.cloud.hostStats.blocks++;
+            else h2h.cloud.guestStats.blocks++;
+
+            b.flightType = 'rebound';
+            b.shooterIdx = -1;
+            b.startX = b.x;
+            b.startY = b.y;
+            b.startZ = b.z;
+            b.targetX = b.x + defP.facing * (140 + Math.random() * 90);
+            b.targetY = Math.max(CONFIG.COURT.TOP_Y + 20, Math.min(CONFIG.COURT.BOTTOM_Y - 20, b.y + (Math.random() - 0.5) * 140));
+            b.targetZ = 18;
+            b.flightTime = 0;
+            b.flightDuration = 0.55;
+            state.shakeTimer = 0.18;
+
+            emitCloudH2hEvent({
+              announcer: 'GET THAT OUTTA HERE!',
+              announcerDur: 1.3,
+              tone: 'block',
+              px: b.x,
+              py: b.y - b.z * 0.5,
+              pCount: 20,
+              pColor: '#38bdf8'
+            });
+          }
+        }
+      });
+    }
+
+    function cloudResolveBasket() {
+      const b = state.ball;
+      const shooter = state.players[b.shooterIdx];
+      const isPlayerSide = shooter ? shooter.side === 'player' : true;
+      const wasDunk = b.flightType === 'dunk';
+
+      if (b.willMake) {
+        let announcer = '';
+        if (isPlayerSide) {
+          state.playerScore += b.points;
+          if (wasDunk) h2h.cloud.hostStats.dunks++;
+          state.playerStreak++;
+          if (state.playerStreak === CONFIG.ON_FIRE_REQ) announcer = `${h2h.hostName.toUpperCase()} IS ON FIRE!`;
+          else if (state.playerStreak === CONFIG.HEATING_UP_REQ) announcer = `${h2h.hostName.toUpperCase()} HEATING UP!`;
+        } else {
+          state.cpuScore += b.points;
+          if (wasDunk) h2h.cloud.guestStats.dunks++;
+          state.cpuStreak++;
+          const gName = (h2h.guestName || 'PLAYER 2').toUpperCase();
+          if (state.cpuStreak === CONFIG.ON_FIRE_REQ) announcer = `${gName} IS ON FIRE!`;
+          else if (state.cpuStreak === CONFIG.HEATING_UP_REQ) announcer = `${gName} HEATING UP!`;
+        }
+
+        if (wasDunk) {
+          state.shakeTimer = 0.26;
+          if (isPlayerSide) state.rimFlexRight = 1.0;
+          else state.rimFlexLeft = 1.0;
+        }
+        emitCloudH2hEvent({
+          announcer,
+          announcerDur: 1.4,
+          tone: wasDunk ? 'dunk_make' : 'swish',
+          px: b.targetX,
+          py: CONFIG.COURT.HOOP_Y - 50,
+          pCount: wasDunk ? 28 : 16,
+          pColor: wasDunk ? '#facc15' : '#fb923c'
+        });
+
+        const receivingIndices = isPlayerSide ? [2, 3] : [0, 1];
+        const activeRec = receivingIndices.filter(i => state.players[i] && !state.players[i].fouledOut);
+        if (activeRec.length === 1) {
+          const loneIdx = activeRec[0];
+          const lonePlayer = state.players[loneIdx];
+          lonePlayer.x = isPlayerSide ? CONFIG.COURT.RIGHT_X - 36 : CONFIG.COURT.LEFT_X + 36;
+          lonePlayer.y = CONFIG.COURT.HOOP_Y;
+          lonePlayer.z = 0;
+          lonePlayer.vx = 0;
+          lonePlayer.vy = 0;
+          lonePlayer.vz = 0;
+          lonePlayer.facing = isPlayerSide ? -1 : 1;
+          b.owner = loneIdx;
+          b.inFlight = false;
+          b.flightType = null;
+          b.x = lonePlayer.x + lonePlayer.facing * 16;
+          b.y = lonePlayer.y + 4;
+          b.z = 36;
+          if (isPlayerSide) h2h.controlledIdxGuest = loneIdx;
+          else {
+            h2h.controlledIdxHost = loneIdx;
+            state.controlledIdx = loneIdx;
+          }
+          state.graceTimer = 1.25;
+          return;
+        }
+
+        const inbounderIdx = isPlayerSide ? 3 : 1;
+        const receiverIdx = isPlayerSide ? 2 : 0;
+        const inbounder = state.players[inbounderIdx];
+        const receiver = state.players[receiverIdx];
+        const baselineX = isPlayerSide ? CONFIG.COURT.RIGHT_X - 8 : CONFIG.COURT.LEFT_X + 8;
+        const inboundCourtX = isPlayerSide ? CONFIG.COURT.RIGHT_X - 115 : CONFIG.COURT.LEFT_X + 115;
+
+        inbounder.x = baselineX;
+        inbounder.y = CONFIG.COURT.HOOP_Y + 42;
+        inbounder.z = 0;
+        inbounder.vx = 0;
+        inbounder.vy = 0;
+        inbounder.vz = 0;
+        inbounder.facing = isPlayerSide ? -1 : 1;
+
+        receiver.x = inboundCourtX;
+        receiver.y = CONFIG.COURT.HOOP_Y - 28;
+        receiver.z = 0;
+        receiver.vx = 0;
+        receiver.vy = 0;
+        receiver.vz = 0;
+        receiver.facing = isPlayerSide ? -1 : 1;
+
+        b.owner = -1;
+        b.inFlight = true;
+        b.flightType = 'pass';
+        b.shooterIdx = receiverIdx;
+        b.startX = inbounder.x;
+        b.startY = inbounder.y;
+        b.startZ = 48;
+        b.targetX = receiver.x;
+        b.targetY = receiver.y;
+        b.targetZ = 45;
+        b.flightTime = 0;
+        b.flightDuration = 0.36;
+
+        if (isPlayerSide) h2h.controlledIdxGuest = receiverIdx;
+        else {
+          h2h.controlledIdxHost = receiverIdx;
+          state.controlledIdx = receiverIdx;
+        }
+        state.graceTimer = 1.25;
+      } else {
+        if (isPlayerSide) state.playerStreak = 0;
+        else state.cpuStreak = 0;
+        b.flightType = 'rebound';
+        b.shooterIdx = -1;
+        b.startX = b.targetX;
+        b.startY = b.targetY;
+        b.startZ = 105;
+        b.targetX = b.targetX + (isPlayerSide ? -110 - Math.random() * 90 : 110 + Math.random() * 90);
+        b.targetY = Math.max(CONFIG.COURT.TOP_Y + 25, Math.min(CONFIG.COURT.BOTTOM_Y - 25, CONFIG.COURT.HOOP_Y + (Math.random() - 0.5) * 170));
+        b.targetZ = 16;
+        b.flightTime = 0;
+        b.flightDuration = 0.62;
+        emitCloudH2hEvent({ tone: 'brick' });
+      }
+    }
+
+    function applyCloudH2hSlotMovement(slot, dt) {
+      const idx = slot === 'host' ? h2h.controlledIdxHost : h2h.controlledIdxGuest;
+      const me = state.players[idx];
+      if (!me || me.fouledOut || me.knockdownTimer > 0 || me.z > 0) return;
+
+      let ix = 0;
+      let iy = 0;
+      let turboHeld = false;
+      if (slot === 'host') {
+        if (keys['KeyW'] || keys['ArrowUp']) iy -= 1;
+        if (keys['KeyS'] || keys['ArrowDown']) iy += 1;
+        if (keys['KeyA'] || keys['ArrowLeft']) ix -= 1;
+        if (keys['KeyD'] || keys['ArrowRight']) ix += 1;
+        if (ix === 0 && iy === 0 && (Math.abs(touchInput.joyX) > 0.01 || Math.abs(touchInput.joyY) > 0.01)) {
+          ix = touchInput.joyX;
+          iy = touchInput.joyY;
+        }
+        turboHeld = Boolean(keys['ShiftLeft'] || keys['ShiftRight'] || touchInput.turboHeld);
+      } else {
+        ix = h2h.cloud.guestInput.ix || 0;
+        iy = h2h.cloud.guestInput.iy || 0;
+        turboHeld = Boolean(h2h.cloud.guestInput.turbo);
+      }
+
+      const inputLen = Math.hypot(ix, iy);
+      let turboVal = slot === 'host' ? state.playerTurbo : state.cpuTurbo;
+      if (inputLen > 0.01) {
+        if (inputLen > 1) {
+          ix /= inputLen;
+          iy /= inputLen;
+        }
+        const wantTurbo = turboHeld && turboVal > 1;
+        const speedStatMult = 0.86 + (me.speed / 100) * 0.26;
+        const mult = wantTurbo ? CONFIG.TURBO_MULT : 1.0;
+        const targetVx = ix * CONFIG.BASE_SPEED * speedStatMult * mult;
+        const targetVy = iy * CONFIG.BASE_SPEED * speedStatMult * mult;
+        const accel = wantTurbo ? 24 : 20;
+        me.vx += (targetVx - me.vx) * Math.min(1, accel * dt);
+        me.vy += (targetVy - me.vy) * Math.min(1, accel * dt);
+        if (Math.abs(ix) > 0.08) me.facing = ix > 0 ? 1 : -1;
+        if (wantTurbo) turboVal = Math.max(0, turboVal - CONFIG.TURBO_DRAIN_RATE * dt);
+        else turboVal = Math.min(100, turboVal + CONFIG.TURBO_REGEN_RATE * dt);
+      } else {
+        me.vx *= Math.pow(0.0008, dt);
+        me.vy *= Math.pow(0.0008, dt);
+        turboVal = Math.min(100, turboVal + CONFIG.TURBO_REGEN_RATE * dt);
+      }
+      if (slot === 'host') state.playerTurbo = turboVal;
+      else state.cpuTurbo = turboVal;
+    }
+
+    function updateCloudH2hTeammateAi(dt) {
+      state.players.forEach((p, idx) => {
+        if (p.fouledOut) return;
+        if (idx === h2h.controlledIdxHost || idx === h2h.controlledIdxGuest) return;
+        if (p.knockdownTimer > 0 || p.z > 0) return;
+
+        let tx = p.x;
+        let ty = p.y;
+        const isPlayerSide = p.side === 'player';
+        const attackHoopX = isPlayerSide ? CONFIG.COURT.RIGHT_HOOP_X : CONFIG.COURT.LEFT_HOOP_X;
+        const defendHoopX = isPlayerSide ? CONFIG.COURT.LEFT_HOOP_X : CONFIG.COURT.RIGHT_HOOP_X;
+        const hoopY = CONFIG.COURT.HOOP_Y;
+
+        if (state.ball.inFlight && state.ball.flightType === 'rebound') {
+          tx = state.ball.targetX;
+          ty = state.ball.targetY;
+        } else if (!state.ball.inFlight && state.ball.owner === idx) {
+          const partnerIdx = isPlayerSide ? h2h.controlledIdxHost : h2h.controlledIdxGuest;
+          const partner = state.players[partnerIdx];
+          if (partner && !partner.fouledOut && partnerIdx !== idx && Math.random() < 0.08) {
+            cloudLaunchPass(idx, partnerIdx);
+            return;
+          }
+          tx = attackHoopX + (isPlayerSide ? -160 : 160);
+          ty = hoopY + (idx % 2 === 0 ? -65 : 65);
+          const distToHoop = Math.hypot(attackHoopX - p.x, hoopY - p.y);
+          if (distToHoop < (p.three >= 87 ? 355 : 220) && state.graceTimer <= 0 && Math.random() < 0.025) {
+            cloudLaunchShot(idx);
+            return;
+          }
+        } else if (!state.ball.inFlight && state.ball.owner >= 0) {
+          const holder = state.players[state.ball.owner];
+          if (holder && holder.side === p.side) {
+            tx = attackHoopX + (isPlayerSide ? -235 : 235);
+            ty = idx % 2 === 0 ? 205 : 525;
+          } else {
+            const oppPlayers = state.players.filter(o => o.side !== p.side && !o.fouledOut);
+            const mark = oppPlayers[idx % Math.max(1, oppPlayers.length)] || holder;
+            if (mark) {
+              tx = mark.x * 0.72 + defendHoopX * 0.28;
+              ty = mark.y * 0.78 + hoopY * 0.22;
+            }
+          }
+        }
+
+        const dx = tx - p.x;
+        const dy = ty - p.y;
+        const dist = Math.hypot(dx, dy);
+        if (dist > 8) {
+          const spd = CONFIG.BASE_SPEED * 0.92;
+          p.vx += ((dx / dist) * spd - p.vx) * Math.min(1, 10 * dt);
+          p.vy += ((dy / dist) * spd - p.vy) * Math.min(1, 10 * dt);
+          if (Math.abs(dx) > 4) p.facing = dx > 0 ? 1 : -1;
+        } else {
+          p.vx *= 0.85;
+          p.vy *= 0.85;
+        }
+      });
+    }
+
+    function updateCloudH2hHostFrame(dt) {
+      if (state.announcerTimer > 0) {
+        state.announcerTimer -= dt;
+        if (state.announcerTimer <= 0) {
+          document.getElementById('announcerBanner').classList.add('hidden');
+        }
+      }
+      for (let i = state.particles.length - 1; i >= 0; i--) {
+        const pt = state.particles[i];
+        pt.x += pt.vx * dt;
+        pt.y += pt.vy * dt;
+        pt.vy += 260 * dt;
+        pt.life -= dt;
+        if (pt.life <= 0) state.particles.splice(i, 1);
+      }
+
+      if (h2h.cloud.phase !== 'PLAYING') return;
+
+      if (state.graceTimer > 0) state.graceTimer = Math.max(0, state.graceTimer - dt);
+      if (state.rimFlexLeft > 0) state.rimFlexLeft = Math.max(0, state.rimFlexLeft - dt * 2.4);
+      if (state.rimFlexRight > 0) state.rimFlexRight = Math.max(0, state.rimFlexRight - dt * 2.4);
+      if (state.shakeTimer > 0) state.shakeTimer = Math.max(0, state.shakeTimer - dt);
+
+      state.clock -= dt;
+      state.mathTimer -= dt;
+
+      if (state.clock <= 0) {
+        state.clock = 0;
+        state.mathTimer = 0;
+        updateHud();
+        state.pendingQuarterEnd = true;
+        triggerCloudH2hMathTimeout();
+        return;
+      }
+
+      if (state.mathTimer <= 0) {
+        triggerCloudH2hMathTimeout();
+        return;
+      }
+
+      applyCloudH2hSlotMovement('host', dt);
+      applyCloudH2hSlotMovement('guest', dt);
+      updateCloudH2hTeammateAi(dt);
+
+      state.players.forEach(p => {
+        if (p.fouledOut) return;
+        if (p.stunTimer > 0) p.stunTimer = Math.max(0, p.stunTimer - dt);
+        if (p.knockdownTimer > 0) p.knockdownTimer = Math.max(0, p.knockdownTimer - dt);
+        if (p.blockingTimer > 0) {
+          p.blockingTimer = Math.max(0, p.blockingTimer - dt);
+          p.swatSwing = Math.min(1, p.swatSwing + dt * 4.5);
+        }
+        if (p.dunkTimer > 0) p.dunkTimer = Math.max(0, p.dunkTimer - dt);
+
+        const timeScale = p.dunkTimer > 0 && p.z > 25 ? 0.62 : 1.0;
+        p.x += p.vx * dt * timeScale;
+        p.y += p.vy * dt * timeScale;
+        if (p.z > 0 || p.vz > 0) {
+          p.z += p.vz * dt * timeScale;
+          p.vz -= CONFIG.GRAVITY * dt * timeScale;
+          if (p.z <= 0) {
+            p.z = 0;
+            p.vz = 0;
+            p.dunkType = null;
+            p.dunkTimer = 0;
+          }
+        }
+        p.x = Math.max(CONFIG.COURT.LEFT_X + 22, Math.min(CONFIG.COURT.RIGHT_X - 22, p.x));
+        p.y = Math.max(CONFIG.COURT.TOP_Y + 18, Math.min(CONFIG.COURT.BOTTOM_Y - 12, p.y));
+        const moveSpd = Math.hypot(p.vx, p.vy);
+        if (p.z === 0 && moveSpd > 15) {
+          p.runPhase += moveSpd * dt * 0.055;
+        }
+      });
+
+      const b = state.ball;
+      if (b.inFlight) {
+        b.flightTime += dt;
+        const t = b.flightDuration > 0 ? Math.min(1, b.flightTime / b.flightDuration) : 1;
+        if (b.flightType === 'dunk') {
+          const dunker = state.players[b.shooterIdx];
+          if (dunker) {
+            b.x = dunker.x + dunker.facing * 18;
+            b.y = dunker.y;
+            b.z = dunker.z + (t < 0.55 ? 74 : 46);
+          }
+        } else {
+          b.x = b.startX + (b.targetX - b.startX) * t;
+          b.y = b.startY + (b.targetY - b.startY) * t;
+          const arcPeak = b.flightType === 'shot' ? 145 : (b.flightType === 'alley_lob' ? 115 : (b.flightType === 'rebound' ? 75 : 35));
+          b.z = b.startZ + (b.targetZ - b.startZ) * t + Math.sin(t * Math.PI) * arcPeak;
+        }
+
+        cloudCheckAerialBlockCollision();
+
+        if (t >= 1 && b.inFlight) {
+          if (b.flightType === 'pass') {
+            b.inFlight = false;
+            b.flightType = null;
+            b.owner = b.shooterIdx;
+          } else if (b.flightType === 'alley_lob') {
+            const finisher = state.players[b.shooterIdx];
+            const isPlayerSide = finisher ? finisher.side === 'player' : true;
+            const hoopX = isPlayerSide ? CONFIG.COURT.RIGHT_HOOP_X : CONFIG.COURT.LEFT_HOOP_X;
+            const hoopY = CONFIG.COURT.HOOP_Y;
+            const distFromCatch = finisher ? Math.hypot(finisher.x - b.targetX, finisher.y - b.targetY) : 999;
+
+            if (!finisher || finisher.knockdownTimer > 0 || distFromCatch > 75) {
+              b.flightType = 'rebound';
+              b.shooterIdx = -1;
+              b.startX = b.x;
+              b.startY = b.y;
+              b.startZ = b.z;
+              b.targetX = hoopX + (isPlayerSide ? -60 : 60);
+              b.targetY = hoopY + (Math.random() - 0.5) * 90;
+              b.targetZ = 16;
+              b.flightTime = 0;
+              b.flightDuration = 0.5;
+              emitCloudH2hEvent({ announcer: 'ERRANT LOB!', announcerDur: 1.0, tone: 'brick' });
+            } else {
+              const teamStreak = isPlayerSide ? state.playerStreak : state.cpuStreak;
+              let makeProb = CONFIG.SHOT_TUNING.dunkBase + 0.08 + (finisher.dunk - 75) * 0.004;
+              if (teamStreak >= CONFIG.ON_FIRE_REQ) makeProb += CONFIG.SHOT_TUNING.onFireBoost;
+              else if (teamStreak >= CONFIG.HEATING_UP_REQ) makeProb += 0.08;
+              makeProb = Math.max(0.35, Math.min(0.96, makeProb));
+
+              const slamDur = 0.28;
+              const rimFrontX = hoopX + (isPlayerSide ? -16 : 16);
+              finisher.vx = (rimFrontX - finisher.x) / slamDur;
+              finisher.vy = (hoopY - finisher.y) / slamDur;
+              finisher.vz = Math.max(finisher.vz, 120);
+              finisher.dunkTimer = slamDur + 0.2;
+
+              b.flightType = 'dunk';
+              b.points = 2;
+              b.willMake = Math.random() < makeProb;
+              b.startX = b.x;
+              b.startY = b.y;
+              b.startZ = b.z;
+              b.targetX = hoopX;
+              b.targetY = hoopY;
+              b.targetZ = 108;
+              b.flightTime = 0;
+              b.flightDuration = slamDur;
+              emitCloudH2hEvent({
+                announcer: 'ALLEY-OOP SLAM!',
+                announcerDur: 1.35,
+                tone: 'dunk_launch',
+                px: b.x,
+                py: b.y - b.z * 0.5,
+                pCount: 16,
+                pColor: '#facc15'
+              });
+            }
+          } else if (b.flightType === 'shot' || b.flightType === 'dunk') {
+            cloudResolveBasket();
+          } else if (b.flightType === 'rebound') {
+            let bestIdx = 0;
+            let bestDist = 9999;
+            state.players.forEach((pl, i) => {
+              if (!pl.fouledOut && pl.knockdownTimer <= 0) {
+                const d = Math.hypot(pl.x - b.x, pl.y - b.y);
+                if (d < bestDist) {
+                  bestDist = d;
+                  bestIdx = i;
+                }
+              }
+            });
+            b.inFlight = false;
+            b.flightType = null;
+            b.owner = bestIdx;
+            if (state.players[bestIdx].side === 'player') {
+              h2h.controlledIdxHost = bestIdx;
+              state.controlledIdx = bestIdx;
+            } else {
+              h2h.controlledIdxGuest = bestIdx;
+            }
+            emitCloudH2hEvent({ tone: 'pass' });
+          }
+        }
+      } else if (b.owner >= 0 && state.players[b.owner] && !state.players[b.owner].fouledOut) {
+        const holder = state.players[b.owner];
+        const dribbleBounce = holder.z === 0 ? Math.abs(Math.sin(holder.runPhase * 1.4)) * 22 : 0;
+        b.x = holder.x + holder.facing * 16;
+        b.y = holder.y + 4;
+        b.z = holder.z + 36 - dribbleBounce;
+      }
+
+      updateHud();
+      pushCloudH2hHostRoom(h2h.cloud.forceSyncNow);
+    }
+
+    function updateCloudH2hGuestInterpolation(dt) {
+      if (state.players.length === 4 && Array.isArray(h2h.cloud.interpTargets) && h2h.cloud.interpTargets.length === 4) {
+        const blend = Math.min(1, 14 * dt);
+        const zBlend = Math.min(1, 16 * dt);
+        state.players.forEach((p, i) => {
+          const tgt = h2h.cloud.interpTargets[i];
+          if (!tgt) return;
+          tgt.x = Math.max(CONFIG.COURT.LEFT_X + 22, Math.min(CONFIG.COURT.RIGHT_X - 22, tgt.x + tgt.vx * dt));
+          tgt.y = Math.max(CONFIG.COURT.TOP_Y + 18, Math.min(CONFIG.COURT.BOTTOM_Y - 12, tgt.y + tgt.vy * dt));
+          p.x += (tgt.x - p.x) * blend;
+          p.y += (tgt.y - p.y) * blend;
+          p.z += (tgt.z - p.z) * zBlend;
+          p.vx = tgt.vx;
+          p.vy = tgt.vy;
+          p.facing = tgt.facing;
+          if (p.z === 0 && Math.hypot(p.vx, p.vy) > 15) {
+            p.runPhase += Math.hypot(p.vx, p.vy) * dt * 0.055;
+          } else {
+            p.runPhase = tgt.runPhase;
+          }
+          p.dunkType = tgt.dunkType || null;
+          p.dunkTimer = Math.max(0, (tgt.dunkTimer || 0) - dt);
+          p.blockingTimer = Math.max(0, (tgt.blockingTimer || 0) - dt);
+          p.swatSwing = tgt.swatSwing || 0;
+          p.knockdownTimer = Math.max(0, (tgt.knockdownTimer || 0) - dt);
+          p.fouls = tgt.fouls || 0;
+          p.fouledOut = Boolean(tgt.fouledOut);
+        });
+      }
+
+      const b = state.ball;
+      if (b.inFlight && b.flightDuration > 0) {
+        b.flightTime = Math.min(b.flightDuration, b.flightTime + dt);
+        const t = Math.min(1, b.flightTime / b.flightDuration);
+        if (b.flightType === 'dunk') {
+          const dunker = state.players[b.shooterIdx];
+          if (dunker) {
+            b.x = dunker.x + dunker.facing * 18;
+            b.y = dunker.y;
+            b.z = dunker.z + (t < 0.55 ? 74 : 46);
+          }
+        } else {
+          b.x = b.startX + (b.targetX - b.startX) * t;
+          b.y = b.startY + (b.targetY - b.startY) * t;
+          const arcPeak = b.flightType === 'shot' ? 145 : (b.flightType === 'alley_lob' ? 115 : (b.flightType === 'rebound' ? 75 : 35));
+          b.z = b.startZ + (b.targetZ - b.startZ) * t + Math.sin(t * Math.PI) * arcPeak;
+        }
+      } else if (b.owner >= 0 && state.players[b.owner] && !state.players[b.owner].fouledOut) {
+        const holder = state.players[b.owner];
+        const dribbleBounce = holder.z === 0 ? Math.abs(Math.sin(holder.runPhase * 1.4)) * 22 : 0;
+        b.x = holder.x + holder.facing * 16;
+        b.y = holder.y + 4;
+        b.z = holder.z + 36 - dribbleBounce;
+      }
+
+      if (state.clock > 0) state.clock = Math.max(0, state.clock - dt);
+      if (state.mathTimer > 0) state.mathTimer = Math.max(0, state.mathTimer - dt);
+      if (state.rimFlexLeft > 0) state.rimFlexLeft = Math.max(0, state.rimFlexLeft - dt * 2.4);
+      if (state.rimFlexRight > 0) state.rimFlexRight = Math.max(0, state.rimFlexRight - dt * 2.4);
+      if (state.shakeTimer > 0) state.shakeTimer = Math.max(0, state.shakeTimer - dt);
+      updateHud();
+    }
+
+    function applyCloudH2hGuestUpdate(slot) {
+      if (h2h.transport !== 'firestore' || h2h.slot !== 'host' || !h2h.roomCode) return;
+      if (!slot) return;
+      if (slot.leftRoom) {
+        h2h.guest = null;
+        h2h.cloud.guestUid = '';
+        if (h2h.cloud.phase !== 'LOBBY') {
+          const leftName = h2h.guestName || 'Opponent';
+          resetH2hRoomState(false);
+          state.mode = 'MENU';
+          state.activeMatchMode = 'quick';
+          state.gameType = 'h2h';
+          resetTouchInputs();
+          document.getElementById('mathModal').classList.add('hidden');
+          document.getElementById('periodModal').classList.add('hidden');
+          document.getElementById('pauseModal').classList.add('hidden');
+          document.getElementById('topHud').classList.add('hidden');
+          document.getElementById('bottomControlsBar').classList.add('hidden');
+          document.getElementById('menuOverlay').classList.remove('hidden');
+          updateTouchControlsVisibility();
+          showH2hError(`${leftName} left the room.`);
+          refreshMenuUI();
+          return;
+        }
+        h2h.cloud.phase = 'LOBBY';
+        pushCloudH2hHostRoom(true);
+        refreshMenuUI();
+        return;
+      }
+
+      const prevName = h2h.guestName;
+      const prevTeam = h2h.guestTeamId;
+      const wasConnected = Boolean(h2h.guest && h2h.guest.connected);
+      h2h.cloud.guestUid = slot.uid || h2h.cloud.guestUid;
+      h2h.guestName = slot.name || 'Player 2';
+      h2h.guestTeamId = slot.teamId || 'BOS';
+      h2h.guest = { name: h2h.guestName, teamId: h2h.guestTeamId, connected: true };
+
+      if (h2h.cloud.phase === 'LOBBY') {
+        if (!wasConnected || prevName !== h2h.guestName || prevTeam !== h2h.guestTeamId) {
+          pushCloudH2hHostRoom(true);
+          refreshMenuUI();
+        }
+        return;
+      }
+
+      h2h.cloud.guestInput = {
+        ix: typeof slot.ix === 'number' ? slot.ix : 0,
+        iy: typeof slot.iy === 'number' ? slot.iy : 0,
+        turbo: Boolean(slot.turbo)
+      };
+
+      if (h2h.cloud.phase === 'PLAYING' && slot.actionSeq > (h2h.cloud.lastProcessedGuestActionSeq || 0)) {
+        h2h.cloud.lastProcessedGuestActionSeq = slot.actionSeq;
+        if (slot.action) {
+          executeCloudH2hSlotAction('guest', slot.action);
+        }
+      }
+
+      if (h2h.cloud.phase === 'MATH_TIMEOUT' && h2h.cloud.mathState.active) {
+        const ms = h2h.cloud.mathState;
+        if (slot.mathSeq === ms.seq) {
+          let dirty = false;
+          if (slot.mathAnswered && ms.guestProcessedSeq !== ms.seq && slot.mathChoiceIdx >= 0 && slot.mathChoiceIdx <= 3) {
+            const res = evaluateCloudH2hMathForSlot('guest', slot.mathChoiceIdx);
+            ms.guestAnswered = true;
+            ms.guestProcessedSeq = ms.seq;
+            ms.guestChoiceIdx = slot.mathChoiceIdx;
+            ms.guestIsCorrect = res.isCorrect;
+            ms.guestFoulMsg = res.foulMsg;
+            h2h.mathStatus.guestAnswered = true;
+            renderMathSyncBar();
+            dirty = true;
+          }
+          if (slot.mathContinued && ms.guestAnswered && !ms.guestContinued) {
+            ms.guestContinued = true;
+            h2h.mathStatus.guestContinued = true;
+            renderMathSyncBar();
+            maybeResolveCloudH2hMathContinueBarrier();
+            dirty = true;
+          }
+          if (dirty) pushCloudH2hHostRoom(true);
+        }
+      }
+
+      if (h2h.cloud.phase === 'PERIOD_BREAK') {
+        if (slot.periodQuarter === state.quarter && slot.periodContinued && !h2h.cloud.periodGuestContinued) {
+          h2h.cloud.periodGuestContinued = true;
+          h2h.periodContinued.guest = true;
+          renderPeriodSyncBar('period');
+          maybeResolveCloudH2hPeriodBarrier();
+          pushCloudH2hHostRoom(true);
+        }
+      }
+
+      if (h2h.cloud.phase === 'GAME_OVER') {
+        if (slot.rematchMatchSeq === h2h.cloud.matchSeq && slot.rematchReady && !h2h.cloud.rematchGuestReady) {
+          h2h.cloud.rematchGuestReady = true;
+          h2h.rematchReady.guest = true;
+          renderPeriodSyncBar('rematch');
+          if (h2h.cloud.rematchHostReady && h2h.cloud.rematchGuestReady) {
+            startCloudH2hMatchAsHost();
+          } else {
+            pushCloudH2hHostRoom(true);
+          }
+        }
+      }
+    }
+
+    function applyCloudH2hRoomUpdate(room) {
+      if (h2h.transport !== 'firestore' || !h2h.roomCode) return;
+
+      if (!room || room.phase === 'CLOSED') {
+        if (h2h.slot === 'guest') {
+          resetH2hRoomState(false);
+          if (state.activeMatchMode === 'h2h' && state.mode !== 'MENU') {
+            state.mode = 'MENU';
+            state.activeMatchMode = 'quick';
+            state.gameType = 'h2h';
+            resetTouchInputs();
+            document.getElementById('mathModal').classList.add('hidden');
+            document.getElementById('periodModal').classList.add('hidden');
+            document.getElementById('pauseModal').classList.add('hidden');
+            document.getElementById('topHud').classList.add('hidden');
+            document.getElementById('bottomControlsBar').classList.add('hidden');
+            document.getElementById('menuOverlay').classList.remove('hidden');
+            updateTouchControlsVisibility();
+          }
+          showH2hError('Host closed the Head-to-Head room.');
+          refreshMenuUI();
+        }
+        return;
+      }
+
+      if (h2h.slot === 'host') {
+        h2h.cloud.hostUid = room.hostUid || h2h.cloud.hostUid;
+        if (room.guestUid && !h2h.cloud.guestUid) {
+          h2h.cloud.guestUid = room.guestUid;
+          h2h.guestName = room.guestName || 'Player 2';
+          h2h.guestTeamId = room.guestTeamId || 'BOS';
+          h2h.guest = { name: h2h.guestName, teamId: h2h.guestTeamId, connected: true };
+          refreshMenuUI();
+        }
+        return;
+      }
+
+      // GUEST consumes host-authoritative updates
+      h2h.ostTopic = room.ostTopic || 'ALL';
+      h2h.hostName = room.hostName || 'Player 1';
+      h2h.hostTeamId = room.hostTeamId || 'LAL';
+      h2h.host = { name: h2h.hostName, teamId: h2h.hostTeamId, connected: true };
+      h2h.guestName = room.guestName || getDefaultH2hName();
+      h2h.guestTeamId = h2h.savedLocalTeamId || state.playerTeamId || room.guestTeamId || 'BOS';
+      h2h.guest = { name: h2h.guestName, teamId: h2h.guestTeamId, connected: Boolean(room.guestUid) };
+      h2h.cloud.matchSeq = room.matchSeq || 0;
+      h2h.cloud.mathState = room.mathState || h2h.cloud.mathState;
+
+      if (room.phase === 'LOBBY') {
+        refreshMenuUI();
+        return;
+      }
+
+      if (room.matchSeq > (h2h.cloud.lastHandledMatchSeq || 0)) {
+        h2h.cloud.lastHandledMatchSeq = room.matchSeq;
+        h2h.cloud.lastShownMathSeq = 0;
+        h2h.cloud.lastFeedbackMathSeq = 0;
+        h2h.cloud.guestMathSeq = 0;
+        h2h.cloud.guestMathAnswered = false;
+        h2h.cloud.guestMathChoiceIdx = -1;
+        h2h.cloud.guestMathContinued = false;
+        h2h.cloud.guestPeriodQuarter = 0;
+        h2h.cloud.guestPeriodContinued = false;
+        h2h.cloud.guestRematchMatchSeq = 0;
+        h2h.cloud.guestRematchReady = false;
+        launchH2hClientMatchUI(true);
+      }
+
+      if (room.stateSeq >= (h2h.cloud.lastHandledStateSeq || 0)) {
+        h2h.cloud.lastHandledStateSeq = room.stateSeq;
+        state.quarter = room.quarter;
+        state.clock = room.clock;
+        state.mathTimer = room.mathTimer;
+        state.playerScore = room.playerScore;
+        state.cpuScore = room.cpuScore;
+        state.playerTurbo = room.playerTurbo;
+        state.cpuTurbo = room.cpuTurbo;
+        state.playerStreak = room.playerStreak;
+        state.cpuStreak = room.cpuStreak;
+        state.rimFlexLeft = room.rimFlexLeft;
+        state.rimFlexRight = room.rimFlexRight;
+        state.shakeTimer = room.shakeTimer;
+        h2h.controlledIdxHost = room.controlledIdxHost;
+        h2h.controlledIdxGuest = room.controlledIdxGuest;
+        state.controlledIdx = h2h.controlledIdxGuest;
+
+        if (Array.isArray(room.players) && room.players.length === 4) {
+          h2h.cloud.interpTargets = room.players.map(sp => ({ ...sp }));
+          if (state.players.length !== 4) {
+            const hTeam = getTeamById(h2h.hostTeamId);
+            const gTeam = getTeamById(h2h.guestTeamId);
+            state.players = [
+              createPlayerEntity(hTeam.players[0], hTeam, 'player', 0, room.players[0].x, room.players[0].y),
+              createPlayerEntity(hTeam.players[1], hTeam, 'player', 1, room.players[1].x, room.players[1].y),
+              createPlayerEntity(gTeam.players[0], gTeam, 'cpu', 0, room.players[2].x, room.players[2].y),
+              createPlayerEntity(gTeam.players[1], gTeam, 'cpu', 1, room.players[3].x, room.players[3].y)
+            ];
+            room.players.forEach((sp, i) => Object.assign(state.players[i], sp));
+          }
+        }
+        if (room.ball) {
+          Object.assign(state.ball, room.ball);
+        }
+        updateHud();
+      }
+
+      if (room.lastEvent && room.lastEvent.seq > (h2h.cloud.lastHandledEventSeq || 0)) {
+        h2h.cloud.lastHandledEventSeq = room.lastEvent.seq;
+        if (room.lastEvent.announcer) {
+          triggerAnnouncer(room.lastEvent.announcer, room.lastEvent.announcerDur || 1.2);
+        }
+        if (room.lastEvent.tone) {
+          playH2hTone(room.lastEvent.tone);
+        }
+        if (room.lastEvent.pCount > 0) {
+          spawnParticles(
+            room.lastEvent.px,
+            room.lastEvent.py,
+            room.lastEvent.pCount,
+            room.lastEvent.pColor || '#fb923c',
+            16,
+            4
+          );
+        }
+      }
+
+      if (room.phase === 'MATH_TIMEOUT' && room.mathState && room.mathState.active) {
+        const ms = room.mathState;
+        if (ms.seq > (h2h.cloud.lastShownMathSeq || 0)) {
+          h2h.cloud.lastShownMathSeq = ms.seq;
+          const prob = buildProblemWithOrder(ms.problemId, ms.choiceOrder);
+          renderH2hMathStart({
+            problem: prob,
+            status: {
+              hostAnswered: ms.hostAnswered,
+              hostContinued: ms.hostContinued,
+              guestAnswered: ms.guestAnswered,
+              guestContinued: ms.guestContinued
+            }
+          });
+        }
+        if (ms.guestProcessedSeq === ms.seq && h2h.cloud.lastFeedbackMathSeq !== ms.seq) {
+          h2h.cloud.lastFeedbackMathSeq = ms.seq;
+          const prob = state.currentProblem || buildProblemWithOrder(ms.problemId, ms.choiceOrder);
+          renderH2hMathFeedback({
+            choiceIndex: ms.guestChoiceIdx,
+            isCorrect: ms.guestIsCorrect,
+            displayCorrectIndex: prob ? prob.displayCorrectIndex : 0,
+            explanation: prob ? prob.explanation : '',
+            foulMsg: ms.guestFoulMsg,
+            topic: prob ? prob.topic : 'ALL',
+            questionId: ms.problemId
+          });
+        }
+        h2h.mathStatus = {
+          hostAnswered: Boolean(ms.hostAnswered),
+          hostContinued: Boolean(ms.hostContinued),
+          guestAnswered: Boolean(ms.guestAnswered),
+          guestContinued: Boolean(ms.guestContinued)
+        };
+        renderMathSyncBar();
+      } else if (room.phase === 'PLAYING') {
+        if (state.mode !== 'PLAYING') {
+          document.getElementById('mathModal').classList.add('hidden');
+          document.getElementById('periodModal').classList.add('hidden');
+          state.mathAnswered = false;
+          h2h.myChoiceIdx = null;
+          h2h.myContinued = false;
+          h2h.myPeriodContinued = false;
+          state.mode = 'PLAYING';
+          updateHud();
+          updateTouchControlsVisibility();
+        }
+      } else if (room.phase === 'PERIOD_BREAK') {
+        if (state.mode !== 'PERIOD_BREAK') {
+          renderH2hPeriodModal({
+            phase: 'PERIOD_BREAK',
+            isForfeit: false,
+            quarter: room.quarter,
+            playerScore: room.playerScore,
+            cpuScore: room.cpuScore,
+            winner: '',
+            hostStats: room.hostStats,
+            guestStats: room.guestStats,
+            hostContinued: room.periodHostContinued,
+            guestContinued: room.periodGuestContinued
+          });
+        } else {
+          h2h.periodContinued = {
+            host: Boolean(room.periodHostContinued),
+            guest: Boolean(room.periodGuestContinued)
+          };
+          renderPeriodSyncBar('period');
+        }
+      } else if (room.phase === 'GAME_OVER') {
+        if (state.mode !== 'GAME_OVER') {
+          renderH2hPeriodModal({
+            phase: 'GAME_OVER',
+            isForfeit: Boolean(room.isForfeit),
+            quarter: room.quarter,
+            playerScore: room.playerScore,
+            cpuScore: room.cpuScore,
+            winner: room.winner,
+            hostStats: room.hostStats,
+            guestStats: room.guestStats,
+            hostContinued: false,
+            guestContinued: false
+          });
+        } else {
+          h2h.rematchReady = {
+            host: Boolean(room.rematchHostReady),
+            guest: Boolean(room.rematchGuestReady)
+          };
+          if (h2h.rematchReady.host || h2h.rematchReady.guest) {
+            renderPeriodSyncBar('rematch');
+          }
+        }
+      }
+    }
+
     function updateH2hVisualFrame(dt, timestamp) {
+      if (h2h.transport === 'firestore' && h2h.slot === 'host') {
+        updateCloudH2hHostFrame(dt);
+        return;
+      }
+
       if (state.announcerTimer > 0) {
         state.announcerTimer -= dt;
         if (state.announcerTimer <= 0) {
@@ -5527,6 +7624,10 @@
         pt.vy += 260 * dt;
         pt.life -= dt;
         if (pt.life <= 0) state.particles.splice(i, 1);
+      }
+
+      if (h2h.transport === 'firestore' && h2h.slot === 'guest') {
+        updateCloudH2hGuestInterpolation(dt);
       }
 
       let ix = 0;
@@ -5544,11 +7645,14 @@
       const rIy = Math.round(iy * 100) / 100;
       const sig = `${rIx}:${rIy}:${turbo ? 1 : 0}`;
       const now = timestamp || performance.now();
+      const throttleMs = h2h.transport === 'firestore' ? 95 : 45;
 
-      if (sig !== h2h.lastInputSig || now - h2h.lastInputSentAt >= 45) {
-        h2h.lastInputSig = sig;
-        h2h.lastInputSentAt = now;
-        h2hSend({ type: 'h2h:input', ix: rIx, iy: rIy, turbo });
+      if (sig !== h2h.lastInputSig || (h2h.transport !== 'firestore' && now - h2h.lastInputSentAt >= throttleMs)) {
+        if (now - h2h.lastInputSentAt >= throttleMs || (rIx === 0 && rIy === 0 && sig !== h2h.lastInputSig)) {
+          h2h.lastInputSig = sig;
+          h2h.lastInputSentAt = now;
+          h2hSend({ type: 'h2h:input', ix: rIx, iy: rIy, turbo });
+        }
       }
     }
 
@@ -5960,6 +8064,48 @@
             'rose'
           );
         }
+        return;
+      }
+
+      if (event.data.type === 'H2H_CLOUD_JOINED') {
+        hideH2hError();
+        h2h.transport = 'firestore';
+        h2h.roomCode = event.data.roomCode || '';
+        h2h.slot = event.data.slot === 'guest' ? 'guest' : 'host';
+        state.gameType = 'h2h';
+        const room = event.data.room;
+        if (room && typeof room === 'object') {
+          h2h.cloud.hostUid = room.hostUid || '';
+          h2h.cloud.guestUid = room.guestUid || '';
+          h2h.ostTopic = room.ostTopic || 'ALL';
+          h2h.hostName = room.hostName || 'Player 1';
+          h2h.hostTeamId = room.hostTeamId || 'LAL';
+          h2h.host = { name: h2h.hostName, teamId: h2h.hostTeamId, connected: true };
+          if (room.guestUid) {
+            h2h.guestName = room.guestName || 'Player 2';
+            h2h.guestTeamId = room.guestTeamId || 'BOS';
+            h2h.guest = { name: h2h.guestName, teamId: h2h.guestTeamId, connected: true };
+          } else {
+            h2h.guest = null;
+          }
+        }
+        refreshMenuUI();
+        return;
+      }
+
+      if (event.data.type === 'H2H_CLOUD_ROOM_UPDATE') {
+        applyCloudH2hRoomUpdate(event.data.room || null);
+        return;
+      }
+
+      if (event.data.type === 'H2H_CLOUD_GUEST_UPDATE') {
+        applyCloudH2hGuestUpdate(event.data.slot || null);
+        return;
+      }
+
+      if (event.data.type === 'H2H_CLOUD_ERROR') {
+        showH2hError(event.data.message || 'Could not reach Cloud Head-to-Head room.');
+        refreshMenuUI();
       }
     });
 
