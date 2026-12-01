@@ -702,7 +702,7 @@ function StudentTrackerShell() {
         const ostTopic = typeof data.ostTopic === 'string' ? data.ostTopic : 'ALL';
 
         void (async () => {
-          const activeUser = user || (await handleSignIn());
+          const activeUser = user || auth.currentUser || (await handleSignIn());
           if (!activeUser) {
             postToGameIframe({
               type: 'H2H_CLOUD_ERROR',
@@ -741,7 +741,7 @@ function StudentTrackerShell() {
         const guestTeamId = typeof data.teamId === 'string' ? data.teamId : 'BOS';
 
         void (async () => {
-          const activeUser = user || (await handleSignIn());
+          const activeUser = user || auth.currentUser || (await handleSignIn());
           if (!activeUser) {
             postToGameIframe({
               type: 'H2H_CLOUD_ERROR',
@@ -776,11 +776,12 @@ function StudentTrackerShell() {
 
       if (data.type === 'H2H_CLOUD_HOST_SYNC') {
         const activeRoom = h2hActiveRoomRef.current;
-        if (!user || !activeRoom || !activeRoom.isHost) return;
+        const activeUser = user || auth.currentUser;
+        if (!activeUser || !activeRoom || !activeRoom.isHost) return;
         const payload = data.payload;
         if (!payload || typeof payload !== 'object') return;
         h2hHostPendingRef.current = {
-          user,
+          user: activeUser,
           roomCode: activeRoom.roomCode,
           payload: payload as Record<string, unknown>,
         };
@@ -790,11 +791,12 @@ function StudentTrackerShell() {
 
       if (data.type === 'H2H_CLOUD_GUEST_SLOT') {
         const activeRoom = h2hActiveRoomRef.current;
-        if (!user || !activeRoom || activeRoom.isHost) return;
+        const activeUser = user || auth.currentUser;
+        if (!activeUser || !activeRoom || activeRoom.isHost) return;
         const payload = data.payload;
         if (!payload || typeof payload !== 'object') return;
         h2hGuestPendingRef.current = {
-          user,
+          user: activeUser,
           roomCode: activeRoom.roomCode,
           payload: payload as Record<string, unknown>,
         };
@@ -804,6 +806,7 @@ function StudentTrackerShell() {
 
       if (data.type === 'H2H_CLOUD_LEAVE') {
         const activeRoom = h2hActiveRoomRef.current;
+        const activeUser = user || auth.currentUser;
         const codeToLeave =
           typeof data.roomCode === 'string' && data.roomCode.trim()
             ? data.roomCode.trim().toUpperCase()
@@ -811,8 +814,8 @@ function StudentTrackerShell() {
         const wasHost = typeof data.isHost === 'boolean' ? data.isHost : Boolean(activeRoom?.isHost);
         h2hActiveRoomRef.current = null;
         stopH2hCloudSubscription();
-        if (user && codeToLeave) {
-          void leaveH2hRoomInFirestore(user, codeToLeave, wasHost);
+        if (activeUser && codeToLeave) {
+          void leaveH2hRoomInFirestore(activeUser, codeToLeave, wasHost);
         }
         return;
       }

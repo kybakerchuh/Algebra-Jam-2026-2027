@@ -928,7 +928,7 @@ export function sanitizeHostSyncPayload(
     stateSeq: clampInt(raw.stateSeq, 0, 10000000, 0),
     quarter: clampInt(raw.quarter, 1, 20, 1),
     clock: clampFloat(raw.clock, 0, 600, 120),
-    mathTimer: clampFloat(raw.mathTimer, 0, 120, 30),
+    mathTimer: clampFloat(raw.mathTimer, 0, 120, 60),
     playerScore: clampInt(raw.playerScore, 0, 999, 0),
     cpuScore: clampInt(raw.cpuScore, 0, 999, 0),
     playerTurbo: clampFloat(raw.playerTurbo, 0, 100, 100),
@@ -978,40 +978,33 @@ export async function createH2hRoomInFirestore(
   const safeHostTeam = sanitizeH2hTeam(hostTeamId, 'LAL');
   const safeTopic = sanitizeH2hTopic(ostTopic);
 
-  for (let attempt = 0; attempt < 8; attempt++) {
-    const code = generateCandidateRoomCode();
-    const roomRef = doc(db, 'h2hRooms', code);
-    const path = `h2hRooms/${code}`;
-    try {
-      const created = await runTransaction(db, async (tx) => {
-        const snap = await tx.get(roomRef);
-        if (snap.exists()) return null;
-        const baseDoc = sanitizeHostSyncPayload(
-          {
-            phase: 'LOBBY',
-            ostTopic: safeTopic,
-            hostName: safeHostName,
-            hostTeamId: safeHostTeam,
-            guestUid: '',
-            guestName: '',
-            guestTeamId: '',
-          },
-          code,
-          user.uid
-        );
-        tx.set(roomRef, {
-          ...baseDoc,
-          createdAt: serverTimestamp(),
-          updatedAt: serverTimestamp(),
-        });
-        return baseDoc;
-      });
-      if (created) return created;
-    } catch (error) {
-      handleFirestoreError(error, OperationType.CREATE, path);
-    }
+  const code = generateCandidateRoomCode();
+  const roomRef = doc(db, 'h2hRooms', code);
+  const path = `h2hRooms/${code}`;
+  const baseDoc = sanitizeHostSyncPayload(
+    {
+      phase: 'LOBBY',
+      ostTopic: safeTopic,
+      hostName: safeHostName,
+      hostTeamId: safeHostTeam,
+      guestUid: '',
+      guestName: '',
+      guestTeamId: '',
+    },
+    code,
+    user.uid
+  );
+
+  try {
+    await setDoc(roomRef, {
+      ...baseDoc,
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    });
+    return baseDoc;
+  } catch (error) {
+    handleFirestoreError(error, OperationType.CREATE, path);
   }
-  throw new Error('Could not allocate an open room code. Please try again.');
 }
 
 export async function joinH2hRoomInFirestore(

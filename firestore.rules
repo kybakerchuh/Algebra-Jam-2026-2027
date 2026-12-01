@@ -491,9 +491,14 @@ service cloud.firestore {
         isSignedIn() &&
         (
           resource == null ||
-          existing().hostUid == request.auth.uid ||
-          existing().guestUid == request.auth.uid ||
-          (existing().guestUid == '' && existing().phase == 'LOBBY')
+          (
+            resource != null &&
+            (
+              existing().hostUid == request.auth.uid ||
+              existing().guestUid == request.auth.uid ||
+              (existing().guestUid == '' && existing().phase == 'LOBBY')
+            )
+          )
         );
       allow list: if false;
 
