@@ -1437,7 +1437,11 @@
         lastHandledStateSeq: 0,
         interpTargets: null,
         snapBuffer: [],
-        interpDelayMs: 115,
+        simQuarter: 0,
+        clockBaseVal: null,
+        clockBaseSimMs: 0,
+        playbackSimMs: 0,
+        smoothedLeadMs: 185,
         guestPosEpoch: 0,
         guestReportedPos: null,
         lastGuestAutoSwitchAt: 0,
@@ -4922,7 +4926,11 @@
       h2h.cloud.lastHandledStateSeq = 0;
       h2h.cloud.interpTargets = null;
       h2h.cloud.snapBuffer = [];
-      h2h.cloud.interpDelayMs = 115;
+      h2h.cloud.simQuarter = 0;
+      h2h.cloud.clockBaseVal = null;
+      h2h.cloud.clockBaseSimMs = 0;
+      h2h.cloud.playbackSimMs = 0;
+      h2h.cloud.smoothedLeadMs = 185;
       h2h.cloud.guestPosEpoch = 0;
       h2h.cloud.guestReportedPos = null;
       h2h.cloud.lastGuestAutoSwitchAt = 0;
@@ -5959,7 +5967,7 @@
     function pushCloudH2hHostRoom(immediate = false) {
       if (h2h.transport !== 'firestore' || h2h.slot !== 'host' || !h2h.roomCode) return false;
       const now = performance.now();
-      const minIntervalMs = h2h.cloud.phase === 'PLAYING' ? 95 : 220;
+      const minIntervalMs = h2h.cloud.phase === 'PLAYING' ? 80 : 220;
       if (!immediate && now - (h2h.cloud.lastHostSyncAt || 0) < minIntervalMs) return false;
       h2h.cloud.lastHostSyncAt = now;
       h2h.cloud.forceSyncNow = false;
@@ -7117,13 +7125,15 @@
           nowPerf - (h2h.cloud.lastGuestAutoSwitchAt || 0) >= 260 &&
           nowPerf - (rp.receivedAt || 0) < 1200
         ) {
-          const clampedX = Math.max(CONFIG.COURT.LEFT_X + 22, Math.min(CONFIG.COURT.RIGHT_X - 22, rp.x));
-          const clampedY = Math.max(CONFIG.COURT.TOP_Y + 18, Math.min(CONFIG.COURT.BOTTOM_Y - 12, rp.y));
-          const err = Math.hypot(clampedX - me.x, clampedY - me.y);
-          if (err > 3 && err <= 240) {
-            const steer = Math.min(1, 12 * dt);
-            me.x += (clampedX - me.x) * steer;
-            me.y += (clampedY - me.y) * steer;
+          // Advance anchor with current predicted velocity so between-packet latency never drags Guest backward
+          rp.x = Math.max(CONFIG.COURT.LEFT_X + 22, Math.min(CONFIG.COURT.RIGHT_X - 22, rp.x + me.vx * dt));
+          rp.y = Math.max(CONFIG.COURT.TOP_Y + 18, Math.min(CONFIG.COURT.BOTTOM_Y - 12, rp.y + me.vy * dt));
+          const err = Math.hypot(rp.x - me.x, rp.y - me.y);
+          const steerRate = inputLen > 0.01 ? 4.0 : 6.0;
+          if (err > 4 && err <= 240) {
+            const steer = Math.min(1, steerRate * dt);
+            me.x += (rp.x - me.x) * steer;
+            me.y += (rp.y - me.y) * steer;
           }
         }
       }
@@ -7384,22 +7394,56 @@
       pushCloudH2hHostRoom(h2h.cloud.forceSyncNow);
     }
 
-    function sampleCloudH2hBufferedPlayer(playerIdx, renderTime) {
+    function enqueueCloudH2hSnapshot(room, snaps, forceReset = false) {
+      if (!Array.isArray(h2h.cloud.snapBuffer)) h2h.cloud.snapBuffer = [];
+      const buf = h2h.cloud.snapBuffer;
+      const prevLast = buf.length > 0 ? buf[buf.length - 1] : null;
+      if (
+        forceReset ||
+        !prevLast ||
+        h2h.cloud.simQuarter !== room.quarter ||
+        typeof h2h.cloud.clockBaseVal !== 'number'
+      ) {
+        const simMs = prevLast ? prevLast.simMs + 90 : 0;
+        h2h.cloud.simQuarter = room.quarter;
+        h2h.cloud.clockBaseVal = room.clock;
+        h2h.cloud.clockBaseSimMs = simMs;
+        h2h.cloud.snapBuffer = [{ simMs, stateSeq: room.stateSeq, players: snaps }];
+        h2h.cloud.playbackSimMs = simMs - 185;
+        h2h.cloud.smoothedLeadMs = 185;
+      } else {
+        const rawElapsed = Math.max(0, Math.round((h2h.cloud.clockBaseVal - room.clock) * 1000));
+        let simMs = h2h.cloud.clockBaseSimMs + rawElapsed;
+        if (simMs <= prevLast.simMs) {
+          simMs = prevLast.simMs + 10;
+        }
+        buf.push({ simMs, stateSeq: room.stateSeq, players: snaps });
+        if (buf.length > 16) buf.shift();
+        const curLead = simMs - (h2h.cloud.playbackSimMs ?? (simMs - 185));
+        if (typeof h2h.cloud.smoothedLeadMs !== 'number') {
+          h2h.cloud.smoothedLeadMs = curLead;
+        } else {
+          h2h.cloud.smoothedLeadMs += (curLead - h2h.cloud.smoothedLeadMs) * 0.25;
+        }
+      }
+    }
+
+    function sampleCloudH2hBufferedPlayer(playerIdx, renderSimMs) {
       const buf = h2h.cloud.snapBuffer;
       if (!Array.isArray(buf) || buf.length === 0) {
         return h2h.cloud.interpTargets && h2h.cloud.interpTargets[playerIdx]
           ? h2h.cloud.interpTargets[playerIdx]
           : null;
       }
-      if (buf.length === 1 || renderTime <= buf[0].recvAt) {
+      if (buf.length === 1 || renderSimMs <= buf[0].simMs) {
         return buf[0].players[playerIdx] || null;
       }
       const lastSnap = buf[buf.length - 1];
-      if (renderTime >= lastSnap.recvAt) {
+      if (renderSimMs >= lastSnap.simMs) {
         const lastP = lastSnap.players[playerIdx];
         if (!lastP) return null;
-        const extraSec = Math.min(0.085, (renderTime - lastSnap.recvAt) / 1000);
-        const decay = 0.65 * (1 - (extraSec / 0.085) * 0.45);
+        const extraSec = Math.min(0.14, (renderSimMs - lastSnap.simMs) / 1000);
+        const decay = Math.max(0.45, 1 - extraSec * 3.0);
         return {
           ...lastP,
           x: Math.max(CONFIG.COURT.LEFT_X + 22, Math.min(CONFIG.COURT.RIGHT_X - 22, lastP.x + (lastP.vx || 0) * extraSec * decay)),
@@ -7409,28 +7453,48 @@
       for (let k = 0; k < buf.length - 1; k++) {
         const s0 = buf[k];
         const s1 = buf[k + 1];
-        if (renderTime >= s0.recvAt && renderTime <= s1.recvAt) {
+        if (renderSimMs >= s0.simMs && renderSimMs <= s1.simMs) {
           const p0 = s0.players[playerIdx];
           const p1 = s1.players[playerIdx];
           if (!p0 || !p1) return p1 || p0 || null;
           if (Math.hypot(p1.x - p0.x, p1.y - p0.y) > 180) {
             return p1;
           }
-          const span = Math.max(1, s1.recvAt - s0.recvAt);
-          const alpha = Math.max(0, Math.min(1, (renderTime - s0.recvAt) / span));
+          const spanMs = Math.max(1, s1.simMs - s0.simMs);
+          const t = Math.max(0, Math.min(1, (renderSimMs - s0.simMs) / spanMs));
+          let ix;
+          let iy;
+          if (spanMs <= 260 && (p0.dunkTimer || 0) === 0 && (p1.dunkTimer || 0) === 0 && (p0.z || 0) === 0 && (p1.z || 0) === 0) {
+            const spanSec = spanMs / 1000;
+            const t2 = t * t;
+            const t3 = t2 * t;
+            const h00 = 2 * t3 - 3 * t2 + 1;
+            const h10 = t3 - 2 * t2 + t;
+            const h01 = -2 * t3 + 3 * t2;
+            const h11 = t3 - t2;
+            const rawHx = h00 * p0.x + h10 * ((p0.vx || 0) * spanSec) + h01 * p1.x + h11 * ((p1.vx || 0) * spanSec);
+            const rawHy = h00 * p0.y + h10 * ((p0.vy || 0) * spanSec) + h01 * p1.y + h11 * ((p1.vy || 0) * spanSec);
+            ix = Math.max(Math.min(p0.x, p1.x) - 20, Math.min(Math.max(p0.x, p1.x) + 20, rawHx));
+            iy = Math.max(Math.min(p0.y, p1.y) - 20, Math.min(Math.max(p0.y, p1.y) + 20, rawHy));
+            ix = Math.max(CONFIG.COURT.LEFT_X + 22, Math.min(CONFIG.COURT.RIGHT_X - 22, ix));
+            iy = Math.max(CONFIG.COURT.TOP_Y + 18, Math.min(CONFIG.COURT.BOTTOM_Y - 12, iy));
+          } else {
+            ix = p0.x + (p1.x - p0.x) * t;
+            iy = p0.y + (p1.y - p0.y) * t;
+          }
           return {
-            x: p0.x + (p1.x - p0.x) * alpha,
-            y: p0.y + (p1.y - p0.y) * alpha,
-            z: p0.z + (p1.z - p0.z) * alpha,
-            vx: p0.vx + (p1.vx - p0.vx) * alpha,
-            vy: p0.vy + (p1.vy - p0.vy) * alpha,
-            facing: alpha < 0.5 ? p0.facing : p1.facing,
-            runPhase: p0.runPhase + (p1.runPhase - p0.runPhase) * alpha,
-            dunkType: alpha < 0.5 ? p0.dunkType : p1.dunkType,
-            dunkTimer: p0.dunkTimer + (p1.dunkTimer - p0.dunkTimer) * alpha,
-            blockingTimer: p0.blockingTimer + (p1.blockingTimer - p0.blockingTimer) * alpha,
-            swatSwing: p0.swatSwing + (p1.swatSwing - p0.swatSwing) * alpha,
-            knockdownTimer: p0.knockdownTimer + (p1.knockdownTimer - p0.knockdownTimer) * alpha,
+            x: ix,
+            y: iy,
+            z: p0.z + (p1.z - p0.z) * t,
+            vx: p0.vx + (p1.vx - p0.vx) * t,
+            vy: p0.vy + (p1.vy - p0.vy) * t,
+            facing: t < 0.5 ? p0.facing : p1.facing,
+            runPhase: p0.runPhase + (p1.runPhase - p0.runPhase) * t,
+            dunkType: t < 0.5 ? p0.dunkType : p1.dunkType,
+            dunkTimer: p0.dunkTimer + (p1.dunkTimer - p0.dunkTimer) * t,
+            blockingTimer: p0.blockingTimer + (p1.blockingTimer - p0.blockingTimer) * t,
+            swatSwing: p0.swatSwing + (p1.swatSwing - p0.swatSwing) * t,
+            knockdownTimer: p0.knockdownTimer + (p1.knockdownTimer - p0.knockdownTimer) * t,
             fouls: p1.fouls,
             fouledOut: p1.fouledOut,
             teleported: false
@@ -7442,28 +7506,31 @@
 
     function updateCloudH2hGuestInterpolation(dt) {
       const myIdx = h2h.controlledIdxGuest === 3 ? 3 : 2;
-      const nowPerf = performance.now();
       const buf = h2h.cloud.snapBuffer;
       if (Array.isArray(buf) && buf.length >= 2) {
         const newest = buf[buf.length - 1];
-        const currentDelay = h2h.cloud.interpDelayMs || 115;
-        if (nowPerf - currentDelay > newest.recvAt) {
-          h2h.cloud.interpDelayMs = Math.min(160, currentDelay + 25 * dt);
+        const rawLead = newest.simMs - (h2h.cloud.playbackSimMs ?? (newest.simMs - 185));
+        if (rawLead > 650 || rawLead < -220) {
+          h2h.cloud.playbackSimMs = newest.simMs - 185;
+          h2h.cloud.smoothedLeadMs = 185;
         } else {
-          h2h.cloud.interpDelayMs = Math.max(110, currentDelay - 10 * dt);
+          const leadErr = (h2h.cloud.smoothedLeadMs ?? 185) - 185;
+          let rate = 1.0;
+          if (Math.abs(leadErr) > 35) {
+            const excess = leadErr > 0 ? leadErr - 35 : leadErr + 35;
+            rate = 1.0 + Math.max(-0.08, Math.min(0.10, excess * 0.0012));
+          }
+          h2h.cloud.playbackSimMs = (h2h.cloud.playbackSimMs ?? (newest.simMs - 185)) + dt * 1000 * rate;
         }
-      }
-      const delayMs = h2h.cloud.interpDelayMs || 115;
-      const renderTime = nowPerf - delayMs;
-      if (Array.isArray(buf)) {
-        while (buf.length > 2 && buf[1].recvAt < renderTime) {
+        while (buf.length > 2 && buf[1].simMs < h2h.cloud.playbackSimMs) {
           buf.shift();
         }
       }
+      const renderTime = h2h.cloud.playbackSimMs || 0;
 
       if (state.players.length === 4 && ((Array.isArray(buf) && buf.length > 0) || (Array.isArray(h2h.cloud.interpTargets) && h2h.cloud.interpTargets.length === 4))) {
-        const remoteFollow = 1 - Math.exp(-22 * dt);
-        const remoteZFollow = 1 - Math.exp(-22 * dt);
+        const remoteFollow = 1 - Math.exp(-26 * dt);
+        const remoteZFollow = 1 - Math.exp(-26 * dt);
 
         state.players.forEach((p, i) => {
           const rawLatestTgt = h2h.cloud.interpTargets && h2h.cloud.interpTargets[i];
@@ -7676,7 +7743,7 @@
 
       if (hasNewAction) {
         h2h.cloud.lastProcessedGuestActionSeq = slot.actionSeq;
-        if (slot.action !== 'switch') {
+        if (slot.action === 'shoot') {
           const gIdx = h2h.controlledIdxGuest === 3 ? 3 : 2;
           const gPlayer = state.players[gIdx];
           if (
@@ -7693,9 +7760,10 @@
           ) {
             const clampedX = Math.max(CONFIG.COURT.LEFT_X + 22, Math.min(CONFIG.COURT.RIGHT_X - 22, slot.gx));
             const clampedY = Math.max(CONFIG.COURT.TOP_Y + 18, Math.min(CONFIG.COURT.BOTTOM_Y - 12, slot.gy));
-            if (Math.hypot(clampedX - gPlayer.x, clampedY - gPlayer.y) <= 240) {
-              gPlayer.x = clampedX;
-              gPlayer.y = clampedY;
+            const distErr = Math.hypot(clampedX - gPlayer.x, clampedY - gPlayer.y);
+            if (distErr > 48 && distErr <= 240) {
+              gPlayer.x += (clampedX - gPlayer.x) * 0.45;
+              gPlayer.y += (clampedY - gPlayer.y) * 0.45;
             }
           }
         }
@@ -7820,12 +7888,18 @@
         return;
       }
 
+      const enteringPlay = room.phase === 'PLAYING' && state.mode !== 'PLAYING';
+
       if (room.matchSeq > (h2h.cloud.lastHandledMatchSeq || 0)) {
         h2h.cloud.lastHandledMatchSeq = room.matchSeq;
         h2h.cloud.lastShownMathSeq = 0;
         h2h.cloud.lastFeedbackMathSeq = 0;
         h2h.cloud.snapBuffer = [];
-        h2h.cloud.interpDelayMs = 115;
+        h2h.cloud.simQuarter = 0;
+        h2h.cloud.clockBaseVal = null;
+        h2h.cloud.clockBaseSimMs = 0;
+        h2h.cloud.playbackSimMs = 0;
+        h2h.cloud.smoothedLeadMs = 185;
         h2h.cloud.guestPosEpoch = 0;
         h2h.cloud.guestMathSeq = 0;
         h2h.cloud.guestMathAnswered = false;
@@ -7871,7 +7945,6 @@
         if (Array.isArray(room.players) && room.players.length === 4) {
           const snaps = room.players.map(sp => ({ ...sp }));
           h2h.cloud.interpTargets = snaps;
-          if (!Array.isArray(h2h.cloud.snapBuffer)) h2h.cloud.snapBuffer = [];
           if (state.players.length !== 4) {
             const hTeam = getTeamById(h2h.hostTeamId);
             const gTeam = getTeamById(h2h.guestTeamId);
@@ -7882,8 +7955,8 @@
               createPlayerEntity(gTeam.players[1], gTeam, 'cpu', 1, room.players[3].x, room.players[3].y)
             ];
             room.players.forEach((sp, i) => Object.assign(state.players[i], sp));
-            h2h.cloud.snapBuffer = [{ recvAt: nowPerf, stateSeq: room.stateSeq, players: snaps }];
             h2h.cloud.guestPosEpoch = roomEpoch;
+            enqueueCloudH2hSnapshot(room, snaps, true);
           } else {
             if (epochChanged) {
               h2h.cloud.guestPosEpoch = roomEpoch;
@@ -7898,16 +7971,11 @@
                 state.players[myIdx].vz = 0;
                 state.players[myIdx].facing = resetPos.facing;
               }
-              h2h.cloud.snapBuffer = [{ recvAt: nowPerf, stateSeq: room.stateSeq, players: snaps }];
+              enqueueCloudH2hSnapshot(room, snaps, true);
+            } else if (enteringPlay) {
+              enqueueCloudH2hSnapshot(room, snaps, true);
             } else if (isNewState) {
-              const buf = h2h.cloud.snapBuffer;
-              const prevRecv = buf.length > 0 ? buf[buf.length - 1].recvAt : 0;
-              buf.push({
-                recvAt: Math.max(nowPerf, prevRecv + 1),
-                stateSeq: room.stateSeq,
-                players: snaps
-              });
-              if (buf.length > 10) buf.shift();
+              enqueueCloudH2hSnapshot(room, snaps, false);
             }
           }
         }
@@ -8028,14 +8096,6 @@
             state.players[myIdx].vy = 0;
             state.players[myIdx].vz = 0;
           }
-          if (Array.isArray(room.players) && room.players.length === 4) {
-            h2h.cloud.snapBuffer = [{
-              recvAt: performance.now(),
-              stateSeq: room.stateSeq,
-              players: room.players.map(sp => ({ ...sp }))
-            }];
-            h2h.cloud.interpDelayMs = 115;
-          }
           updateHud();
           updateTouchControlsVisibility();
         }
@@ -8129,7 +8189,7 @@
       const now = timestamp || performance.now();
 
       if (h2h.transport === 'firestore') {
-        const throttleMs = 85;
+        const throttleMs = 80;
         const myIdx = h2h.controlledIdxGuest === 3 ? 3 : 2;
         const me = state.players && state.players[myIdx];
         const gx = me ? Math.round((me.x || 0) * 10) / 10 : -1;
