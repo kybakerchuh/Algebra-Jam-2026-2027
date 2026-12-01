@@ -153,6 +153,7 @@ service cloud.firestore {
     function isValidH2hGuestSlot(g) {
       return g.keys().hasAll([
           'uid', 'name', 'teamId', 'ix', 'iy', 'turbo',
+          'gx', 'gy', 'posEpoch',
           'actionSeq', 'action',
           'mathSeq', 'mathAnswered', 'mathChoiceIdx', 'mathContinued',
           'periodQuarter', 'periodContinued',
@@ -160,6 +161,7 @@ service cloud.firestore {
         ]) &&
         g.keys().hasOnly([
           'uid', 'name', 'teamId', 'ix', 'iy', 'turbo',
+          'gx', 'gy', 'posEpoch',
           'actionSeq', 'action',
           'mathSeq', 'mathAnswered', 'mathChoiceIdx', 'mathContinued',
           'periodQuarter', 'periodContinued',
@@ -173,6 +175,9 @@ service cloud.firestore {
         isNumber(g.ix) && g.ix >= -1.5 && g.ix <= 1.5 &&
         isNumber(g.iy) && g.iy >= -1.5 && g.iy <= 1.5 &&
         g.turbo is bool &&
+        isNumber(g.gx) && g.gx >= -10 && g.gx <= 1500 &&
+        isNumber(g.gy) && g.gy >= -10 && g.gy <= 900 &&
+        g.posEpoch is int && g.posEpoch >= 0 && g.posEpoch <= 1000000000 &&
         g.actionSeq is int && g.actionSeq >= 0 && g.actionSeq <= 10000000 &&
         g.action in ['', 'shoot', 'pass', 'alleyoop', 'switch'] &&
         g.mathSeq is int && g.mathSeq >= 0 && g.mathSeq <= 100000 &&

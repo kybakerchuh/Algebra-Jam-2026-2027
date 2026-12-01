@@ -743,6 +743,9 @@ export interface H2hGuestSlotDoc {
   ix: number;
   iy: number;
   turbo: boolean;
+  gx: number;
+  gy: number;
+  posEpoch: number;
   actionSeq: number;
   action: '' | 'shoot' | 'pass' | 'alleyoop' | 'switch';
   mathSeq: number;
@@ -1359,6 +1362,9 @@ export async function joinH2hRoomInFirestore(
       ix: 0,
       iy: 0,
       turbo: false,
+      gx: -1,
+      gy: -1,
+      posEpoch: 0,
       actionSeq: 0,
       action: '',
       mathSeq: 0,
@@ -1417,6 +1423,13 @@ export async function updateH2hGuestSlotInFirestore(
   const ix = clampFloat(payload.ix, -1.5, 1.5, 0);
   const iy = clampFloat(payload.iy, -1.5, 1.5, 0);
   const turbo = Boolean(payload.turbo);
+  const hasPos =
+    typeof payload.gx === 'number' &&
+    typeof payload.gy === 'number' &&
+    typeof payload.posEpoch === 'number';
+  const gx = hasPos ? clampFloat(payload.gx, -1, 1500, -1) : -1;
+  const gy = hasPos ? clampFloat(payload.gy, -1, 900, -1) : -1;
+  const posEpoch = hasPos ? clampInt(payload.posEpoch, 0, 1000000000, 0) : 0;
   const actionSeq = clampInt(payload.actionSeq, 0, 10000000, 0);
 
   if (payload.inputOnly === true) {
@@ -1426,6 +1439,11 @@ export async function updateH2hGuestSlotInFirestore(
       turbo,
       updatedAt: serverTimestamp(),
     };
+    if (hasPos) {
+      partial.gx = gx;
+      partial.gy = gy;
+      partial.posEpoch = posEpoch;
+    }
     if (action) {
       partial.actionSeq = actionSeq;
       partial.action = action;
@@ -1449,6 +1467,9 @@ export async function updateH2hGuestSlotInFirestore(
     ix,
     iy,
     turbo,
+    gx,
+    gy,
+    posEpoch,
     actionSeq,
     action,
     mathSeq: clampInt(payload.mathSeq, 0, 100000, 0),
@@ -1565,6 +1586,9 @@ export function subscribeH2hRoom(
           ix: clampFloat(g.ix, -1.5, 1.5, 0),
           iy: clampFloat(g.iy, -1.5, 1.5, 0),
           turbo: Boolean(g.turbo),
+          gx: clampFloat(g.gx, -1, 1500, -1),
+          gy: clampFloat(g.gy, -1, 900, -1),
+          posEpoch: clampInt(g.posEpoch, 0, 1000000000, 0),
           actionSeq: clampInt(g.actionSeq, 0, 10000000, 0),
           action,
           mathSeq: clampInt(g.mathSeq, 0, 100000, 0),

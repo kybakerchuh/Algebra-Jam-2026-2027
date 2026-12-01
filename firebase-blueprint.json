@@ -310,6 +310,9 @@
         "ix": { "type": "number" },
         "iy": { "type": "number" },
         "turbo": { "type": "boolean" },
+        "gx": { "type": "number" },
+        "gy": { "type": "number" },
+        "posEpoch": { "type": "integer" },
         "actionSeq": { "type": "integer" },
         "action": { "type": "string", "enum": ["", "shoot", "pass", "alleyoop", "switch"] },
         "mathSeq": { "type": "integer" },
@@ -325,6 +328,7 @@
       },
       "required": [
         "uid", "name", "teamId", "ix", "iy", "turbo",
+        "gx", "gy", "posEpoch",
         "actionSeq", "action",
         "mathSeq", "mathAnswered", "mathChoiceIdx", "mathContinued",
         "periodQuarter", "periodContinued",
