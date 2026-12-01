@@ -1414,14 +1414,42 @@ export async function updateH2hGuestSlotInFirestore(
     rawAction === 'shoot' || rawAction === 'pass' || rawAction === 'alleyoop' || rawAction === 'switch'
       ? rawAction
       : '';
+  const ix = clampFloat(payload.ix, -1.5, 1.5, 0);
+  const iy = clampFloat(payload.iy, -1.5, 1.5, 0);
+  const turbo = Boolean(payload.turbo);
+  const actionSeq = clampInt(payload.actionSeq, 0, 10000000, 0);
+
+  if (payload.inputOnly === true) {
+    const partial: Record<string, unknown> = {
+      ix,
+      iy,
+      turbo,
+      updatedAt: serverTimestamp(),
+    };
+    if (action) {
+      partial.actionSeq = actionSeq;
+      partial.action = action;
+    }
+    try {
+      await updateDoc(slotRef, partial);
+      return;
+    } catch (error) {
+      const codeStr =
+        error && typeof error === 'object' && 'code' in error ? String((error as { code?: unknown }).code) : '';
+      if (codeStr !== 'not-found') {
+        handleFirestoreError(error, OperationType.UPDATE, path);
+      }
+    }
+  }
+
   const clean: H2hGuestSlotDoc = {
     uid: user.uid,
     name: sanitizeH2hName(payload.name, extractFirstName(user)),
     teamId: sanitizeH2hTeam(payload.teamId, 'BOS'),
-    ix: clampFloat(payload.ix, -1.5, 1.5, 0),
-    iy: clampFloat(payload.iy, -1.5, 1.5, 0),
-    turbo: Boolean(payload.turbo),
-    actionSeq: clampInt(payload.actionSeq, 0, 10000000, 0),
+    ix,
+    iy,
+    turbo,
+    actionSeq,
     action,
     mathSeq: clampInt(payload.mathSeq, 0, 100000, 0),
     mathAnswered: Boolean(payload.mathAnswered),

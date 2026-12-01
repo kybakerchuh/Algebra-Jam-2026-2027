@@ -1437,6 +1437,10 @@
         lastHandledStateSeq: 0,
         interpTargets: null,
         lastHostSyncAt: 0,
+        lastOptimisticSwitchAt: 0,
+        lastSentIx: 0,
+        lastSentIy: 0,
+        lastSentTurbo: false,
         forceSyncNow: false,
         guestMathSeq: 0,
         guestMathAnswered: false,
@@ -3138,77 +3142,134 @@
     }
 
     function updateHud() {
-      document.getElementById('hudPlayerScore').textContent = state.playerScore;
-      document.getElementById('hudCpuScore').textContent = state.cpuScore;
-      document.getElementById('hudPlayerTurbo').style.width = `${Math.max(0, Math.min(100, state.playerTurbo))}%`;
-      document.getElementById('hudCpuTurbo').style.width = `${Math.max(0, Math.min(100, state.cpuTurbo))}%`;
+      const hc = state._hudCache || (state._hudCache = {});
+
+      if (hc.pScore !== state.playerScore) {
+        hc.pScore = state.playerScore;
+        document.getElementById('hudPlayerScore').textContent = state.playerScore;
+      }
+      if (hc.cScore !== state.cpuScore) {
+        hc.cScore = state.cpuScore;
+        document.getElementById('hudCpuScore').textContent = state.cpuScore;
+      }
+      const pTurboPct = Math.round(Math.max(0, Math.min(100, state.playerTurbo)));
+      if (hc.pTurbo !== pTurboPct) {
+        hc.pTurbo = pTurboPct;
+        document.getElementById('hudPlayerTurbo').style.width = `${pTurboPct}%`;
+      }
+      const cTurboPct = Math.round(Math.max(0, Math.min(100, state.cpuTurbo)));
+      if (hc.cTurbo !== cTurboPct) {
+        hc.cTurbo = cTurboPct;
+        document.getElementById('hudCpuTurbo').style.width = `${cTurboPct}%`;
+      }
 
       const ladderTag = document.getElementById('hudLadderTag');
       if (ladderTag) {
+        let tagText = '';
         if (state.activeMatchMode === 'h2h') {
-          ladderTag.textContent = `2P H2H • ROOM ${h2h.roomCode}`;
-          ladderTag.classList.remove('hidden');
+          tagText = `2P H2H • ROOM ${h2h.roomCode}`;
         } else if (state.activeMatchMode === 'ladder' && state.savedLadder) {
           const rNum = state.savedLadder.currentIndex + 1;
           const dLbl = (LADDER_DIFF_META[state.savedLadder.difficulty] || LADDER_DIFF_META.allstar).label;
           if (state.savedLadder.difficulty === 'legend' && rNum === 9) {
-            ladderTag.textContent = `BOSS 9/10 • ${dLbl}`;
+            tagText = `BOSS 9/10 • ${dLbl}`;
           } else if (state.savedLadder.difficulty === 'legend' && rNum === 10) {
-            ladderTag.textContent = `FINAL 10/10 • ${dLbl}`;
+            tagText = `FINAL 10/10 • ${dLbl}`;
           } else {
-            ladderTag.textContent = `LADDER ${rNum}/10 • ${dLbl}`;
+            tagText = `LADDER ${rNum}/10 • ${dLbl}`;
           }
-          ladderTag.classList.remove('hidden');
-        } else {
-          ladderTag.classList.add('hidden');
+        }
+        if (hc.ladderTag !== tagText) {
+          hc.ladderTag = tagText;
+          if (tagText) {
+            ladderTag.textContent = tagText;
+            ladderTag.classList.remove('hidden');
+          } else {
+            ladderTag.classList.add('hidden');
+          }
         }
       }
 
       const topicMeta = getTopicMeta(state.ostTopic);
-      const topicBtn = document.getElementById('hudTopicBtn');
-      if (topicBtn) {
-        topicBtn.textContent = `TOPIC: ${topicMeta.shortTitle.toUpperCase()}`;
-        topicBtn.classList.toggle('hidden', state.activeMatchMode === 'h2h');
+      const topicText = `TOPIC: ${topicMeta.shortTitle.toUpperCase()}`;
+      const isH2h = state.activeMatchMode === 'h2h';
+      if (hc.topicText !== topicText || hc.topicHidden !== isH2h) {
+        hc.topicText = topicText;
+        hc.topicHidden = isH2h;
+        const topicBtn = document.getElementById('hudTopicBtn');
+        if (topicBtn) {
+          topicBtn.textContent = topicText;
+          topicBtn.classList.toggle('hidden', isH2h);
+        }
       }
 
-      const pFoulsEl = document.getElementById('hudPlayerFouls');
-      if (pFoulsEl && state.players.length >= 2) {
-        pFoulsEl.innerHTML = `${formatPlayerFoulBadge(state.players[0])}<span class="text-slate-600">|</span>${formatPlayerFoulBadge(state.players[1])}`;
-      }
-      const cFoulsEl = document.getElementById('hudCpuFouls');
-      if (cFoulsEl && state.players.length >= 4) {
-        cFoulsEl.innerHTML = `${formatPlayerFoulBadge(state.players[2])}<span class="text-slate-600">|</span>${formatPlayerFoulBadge(state.players[3])}`;
-      }
-
-      const pStreakEl = document.getElementById('hudPlayerStreak');
-      if (state.playerStreak >= CONFIG.ON_FIRE_REQ) {
-        pStreakEl.textContent = 'ON FIRE!';
-        pStreakEl.className = 'text-[10px] font-extrabold uppercase px-1.5 py-0.5 rounded bg-orange-600 text-yellow-200 animate-pulse';
-      } else if (state.playerStreak >= CONFIG.HEATING_UP_REQ) {
-        pStreakEl.textContent = 'HEATING UP';
-        pStreakEl.className = 'text-[10px] font-extrabold uppercase px-1.5 py-0.5 rounded bg-amber-600/80 text-white';
-      } else {
-        pStreakEl.textContent = 'NORMAL';
-        pStreakEl.className = 'text-[10px] font-extrabold uppercase px-1.5 py-0.5 rounded bg-slate-800 text-slate-300';
+      if (state.players.length >= 4) {
+        const pFoulKey = `${state.players[0].name}:${state.players[0].fouls}:${state.players[0].fouledOut}|${state.players[1].name}:${state.players[1].fouls}:${state.players[1].fouledOut}`;
+        if (hc.pFoulKey !== pFoulKey) {
+          hc.pFoulKey = pFoulKey;
+          const pFoulsEl = document.getElementById('hudPlayerFouls');
+          if (pFoulsEl) {
+            pFoulsEl.innerHTML = `${formatPlayerFoulBadge(state.players[0])}<span class="text-slate-600">|</span>${formatPlayerFoulBadge(state.players[1])}`;
+          }
+        }
+        const cFoulKey = `${state.players[2].name}:${state.players[2].fouls}:${state.players[2].fouledOut}|${state.players[3].name}:${state.players[3].fouls}:${state.players[3].fouledOut}`;
+        if (hc.cFoulKey !== cFoulKey) {
+          hc.cFoulKey = cFoulKey;
+          const cFoulsEl = document.getElementById('hudCpuFouls');
+          if (cFoulsEl) {
+            cFoulsEl.innerHTML = `${formatPlayerFoulBadge(state.players[2])}<span class="text-slate-600">|</span>${formatPlayerFoulBadge(state.players[3])}`;
+          }
+        }
       }
 
-      const cStreakEl = document.getElementById('hudCpuStreak');
-      if (state.cpuStreak >= CONFIG.ON_FIRE_REQ) {
-        cStreakEl.textContent = 'ON FIRE!';
-        cStreakEl.className = 'text-[10px] font-extrabold uppercase px-1.5 py-0.5 rounded bg-orange-600 text-yellow-200 animate-pulse';
-      } else if (state.cpuStreak >= CONFIG.HEATING_UP_REQ) {
-        cStreakEl.textContent = 'HEATING UP';
-        cStreakEl.className = 'text-[10px] font-extrabold uppercase px-1.5 py-0.5 rounded bg-amber-600/80 text-white';
-      } else {
-        cStreakEl.textContent = 'NORMAL';
-        cStreakEl.className = 'text-[10px] font-extrabold uppercase px-1.5 py-0.5 rounded bg-slate-800 text-slate-300';
+      const pTier = state.playerStreak >= CONFIG.ON_FIRE_REQ ? 2 : (state.playerStreak >= CONFIG.HEATING_UP_REQ ? 1 : 0);
+      if (hc.pTier !== pTier) {
+        hc.pTier = pTier;
+        const pStreakEl = document.getElementById('hudPlayerStreak');
+        if (pTier === 2) {
+          pStreakEl.textContent = 'ON FIRE!';
+          pStreakEl.className = 'text-[10px] font-extrabold uppercase px-1.5 py-0.5 rounded bg-orange-600 text-yellow-200 animate-pulse';
+        } else if (pTier === 1) {
+          pStreakEl.textContent = 'HEATING UP';
+          pStreakEl.className = 'text-[10px] font-extrabold uppercase px-1.5 py-0.5 rounded bg-amber-600/80 text-white';
+        } else {
+          pStreakEl.textContent = 'NORMAL';
+          pStreakEl.className = 'text-[10px] font-extrabold uppercase px-1.5 py-0.5 rounded bg-slate-800 text-slate-300';
+        }
       }
 
-      const mins = Math.floor(Math.max(0, state.clock) / 60);
-      const secs = Math.floor(Math.max(0, state.clock) % 60);
-      document.getElementById('hudClock').textContent = `${mins}:${secs < 10 ? '0' : ''}${secs}`;
-      document.getElementById('hudQuarter').textContent = state.quarter <= 4 ? `Q${state.quarter}` : 'OT';
-      document.getElementById('hudMathTimer').textContent = `TIMEOUT IN ${Math.max(0, Math.ceil(state.mathTimer))}s`;
+      const cTier = state.cpuStreak >= CONFIG.ON_FIRE_REQ ? 2 : (state.cpuStreak >= CONFIG.HEATING_UP_REQ ? 1 : 0);
+      if (hc.cTier !== cTier) {
+        hc.cTier = cTier;
+        const cStreakEl = document.getElementById('hudCpuStreak');
+        if (cTier === 2) {
+          cStreakEl.textContent = 'ON FIRE!';
+          cStreakEl.className = 'text-[10px] font-extrabold uppercase px-1.5 py-0.5 rounded bg-orange-600 text-yellow-200 animate-pulse';
+        } else if (cTier === 1) {
+          cStreakEl.textContent = 'HEATING UP';
+          cStreakEl.className = 'text-[10px] font-extrabold uppercase px-1.5 py-0.5 rounded bg-amber-600/80 text-white';
+        } else {
+          cStreakEl.textContent = 'NORMAL';
+          cStreakEl.className = 'text-[10px] font-extrabold uppercase px-1.5 py-0.5 rounded bg-slate-800 text-slate-300';
+        }
+      }
+
+      const secsTotal = Math.floor(Math.max(0, state.clock));
+      const clockText = `${Math.floor(secsTotal / 60)}:${secsTotal % 60 < 10 ? '0' : ''}${secsTotal % 60}`;
+      if (hc.clockText !== clockText) {
+        hc.clockText = clockText;
+        document.getElementById('hudClock').textContent = clockText;
+      }
+      const qText = state.quarter <= 4 ? `Q${state.quarter}` : 'OT';
+      if (hc.qText !== qText) {
+        hc.qText = qText;
+        document.getElementById('hudQuarter').textContent = qText;
+      }
+      const mSecs = Math.max(0, Math.ceil(state.mathTimer));
+      if (hc.mSecs !== mSecs) {
+        hc.mSecs = mSecs;
+        document.getElementById('hudMathTimer').textContent = `TIMEOUT IN ${mSecs}s`;
+      }
     }
 
     // =========================================================================
@@ -3217,6 +3278,26 @@
     function handlePlayerAction(action) {
       if (state.mode !== 'PLAYING') return;
       if (state.activeMatchMode === 'h2h') {
+        if (h2h.transport === 'firestore' && h2h.slot === 'guest') {
+          const myIdx = h2h.controlledIdxGuest === 3 ? 3 : 2;
+          const mateIdx = myIdx === 2 ? 3 : 2;
+          const me = state.players[myIdx];
+          const mate = state.players[mateIdx];
+          const hasBall = !state.ball.inFlight && state.ball.owner === myIdx;
+          const teamHasBall = !state.ball.inFlight && (state.ball.owner === 2 || state.ball.owner === 3);
+          if (action === 'switch' && !hasBall && mate && !mate.fouledOut) {
+            h2h.controlledIdxGuest = mateIdx;
+            state.controlledIdx = mateIdx;
+            h2h.cloud.lastOptimisticSwitchAt = performance.now();
+            playH2hTone('switch');
+          } else if (action === 'shoot' && me && !me.fouledOut && me.knockdownTimer <= 0 && !teamHasBall && me.z === 0) {
+            const defScale = 0.94 + ((me.def || 78) / 100) * 0.22;
+            me.vz = CONFIG.SHOT_JUMP_VEL * defScale;
+            me.blockingTimer = 0.68;
+            me.swatSwing = 0;
+            playH2hTone('jump');
+          }
+        }
         h2hSend({ type: 'h2h:action', action });
         return;
       }
@@ -5710,16 +5791,31 @@
       const myName = getDefaultH2hName();
       const myTeam = (h2h.guest && h2h.guest.teamId) || h2h.savedLocalTeamId || state.playerTeamId || 'BOS';
       const curInput = h2h.cloud.guestInput || { ix: 0, iy: 0, turbo: false };
+      const ix = typeof extra.ix === 'number' ? extra.ix : curInput.ix;
+      const iy = typeof extra.iy === 'number' ? extra.iy : curInput.iy;
+      const turbo = typeof extra.turbo === 'boolean' ? extra.turbo : Boolean(curInput.turbo);
       if (extra.action) {
         h2h.cloud.guestActionSeq = (h2h.cloud.guestActionSeq || 0) + 1;
+      }
+      if (extra.inputOnly === true) {
+        return postCloudH2h('H2H_CLOUD_GUEST_SLOT', {
+          payload: {
+            inputOnly: true,
+            ix,
+            iy,
+            turbo,
+            actionSeq: h2h.cloud.guestActionSeq || 0,
+            action: extra.action || ''
+          }
+        });
       }
       return postCloudH2h('H2H_CLOUD_GUEST_SLOT', {
         payload: {
           name: myName,
           teamId: myTeam,
-          ix: typeof extra.ix === 'number' ? extra.ix : curInput.ix,
-          iy: typeof extra.iy === 'number' ? extra.iy : curInput.iy,
-          turbo: typeof extra.turbo === 'boolean' ? extra.turbo : Boolean(curInput.turbo),
+          ix,
+          iy,
+          turbo,
           actionSeq: h2h.cloud.guestActionSeq || 0,
           action: extra.action || '',
           mathSeq: h2h.cloud.guestMathSeq || 0,
@@ -5822,7 +5918,8 @@
     function pushCloudH2hHostRoom(immediate = false) {
       if (h2h.transport !== 'firestore' || h2h.slot !== 'host' || !h2h.roomCode) return false;
       const now = performance.now();
-      if (!immediate && now - (h2h.cloud.lastHostSyncAt || 0) < 160) return false;
+      const minIntervalMs = h2h.cloud.phase === 'PLAYING' ? 65 : 220;
+      if (!immediate && now - (h2h.cloud.lastHostSyncAt || 0) < minIntervalMs) return false;
       h2h.cloud.lastHostSyncAt = now;
       h2h.cloud.forceSyncNow = false;
       return postCloudH2h('H2H_CLOUD_HOST_SYNC', { payload: buildCloudH2hHostPayload() });
@@ -6266,7 +6363,8 @@
           return pushCloudH2hGuestSlot({
             ix: h2h.cloud.guestInput.ix,
             iy: h2h.cloud.guestInput.iy,
-            turbo: h2h.cloud.guestInput.turbo
+            turbo: h2h.cloud.guestInput.turbo,
+            inputOnly: true
           });
         }
         return true;
@@ -6278,7 +6376,7 @@
           return true;
         }
         if (h2h.slot === 'guest') {
-          return pushCloudH2hGuestSlot({ action: String(payload.action || '') });
+          return pushCloudH2hGuestSlot({ action: String(payload.action || ''), inputOnly: true });
         }
         return false;
       }
@@ -7213,19 +7311,124 @@
     }
 
     function updateCloudH2hGuestInterpolation(dt) {
+      const myIdx = h2h.controlledIdxGuest === 3 ? 3 : 2;
       if (state.players.length === 4 && Array.isArray(h2h.cloud.interpTargets) && h2h.cloud.interpTargets.length === 4) {
-        const blend = Math.min(1, 14 * dt);
-        const zBlend = Math.min(1, 16 * dt);
+        const remoteBlend = 1 - Math.exp(-16 * dt);
+        const remoteZBlend = 1 - Math.exp(-18 * dt);
+
         state.players.forEach((p, i) => {
           const tgt = h2h.cloud.interpTargets[i];
           if (!tgt) return;
-          tgt.x = Math.max(CONFIG.COURT.LEFT_X + 22, Math.min(CONFIG.COURT.RIGHT_X - 22, tgt.x + tgt.vx * dt));
-          tgt.y = Math.max(CONFIG.COURT.TOP_Y + 18, Math.min(CONFIG.COURT.BOTTOM_Y - 12, tgt.y + tgt.vy * dt));
-          p.x += (tgt.x - p.x) * blend;
-          p.y += (tgt.y - p.y) * blend;
-          p.z += (tgt.z - p.z) * zBlend;
+
+          if (i === myIdx && !tgt.fouledOut && tgt.knockdownTimer <= 0 && !p.fouledOut) {
+            // Instant client-side movement & jump prediction for Guest's controlled player
+            if (typeof p.vz !== 'number') p.vz = 0;
+
+            if (p.z === 0 && (tgt.dunkTimer || 0) <= 0) {
+              let ix = 0;
+              let iy = 0;
+              if (keys['KeyW'] || keys['ArrowUp']) iy -= 1;
+              if (keys['KeyS'] || keys['ArrowDown']) iy += 1;
+              if (keys['KeyA'] || keys['ArrowLeft']) ix -= 1;
+              if (keys['KeyD'] || keys['ArrowRight']) ix += 1;
+              if (ix === 0 && iy === 0 && (Math.abs(touchInput.joyX) > 0.01 || Math.abs(touchInput.joyY) > 0.01)) {
+                ix = touchInput.joyX;
+                iy = touchInput.joyY;
+              }
+              const inputLen = Math.hypot(ix, iy);
+              const turboHeld = Boolean(keys['ShiftLeft'] || keys['ShiftRight'] || touchInput.turboHeld);
+              if (inputLen > 0.01) {
+                if (inputLen > 1) {
+                  ix /= inputLen;
+                  iy /= inputLen;
+                }
+                const wantTurbo = turboHeld && state.cpuTurbo > 1;
+                const speedStatMult = 0.86 + ((p.speed || 80) / 100) * 0.26;
+                const mult = wantTurbo ? CONFIG.TURBO_MULT : 1.0;
+                const targetVx = ix * CONFIG.BASE_SPEED * speedStatMult * mult;
+                const targetVy = iy * CONFIG.BASE_SPEED * speedStatMult * mult;
+                const accel = wantTurbo ? 24 : 20;
+                p.vx += (targetVx - p.vx) * Math.min(1, accel * dt);
+                p.vy += (targetVy - p.vy) * Math.min(1, accel * dt);
+                if (Math.abs(ix) > 0.08) p.facing = ix > 0 ? 1 : -1;
+                if (wantTurbo) state.cpuTurbo = Math.max(0, state.cpuTurbo - CONFIG.TURBO_DRAIN_RATE * dt);
+                else state.cpuTurbo = Math.min(100, state.cpuTurbo + CONFIG.TURBO_REGEN_RATE * dt);
+              } else {
+                p.vx *= Math.pow(0.0008, dt);
+                p.vy *= Math.pow(0.0008, dt);
+                state.cpuTurbo = Math.min(100, state.cpuTurbo + CONFIG.TURBO_REGEN_RATE * dt);
+              }
+            } else if ((tgt.dunkTimer || 0) > 0) {
+              p.vx = tgt.vx;
+              p.vy = tgt.vy;
+              p.facing = tgt.facing;
+            }
+
+            const timeScale = (p.dunkTimer > 0 && p.z > 25) ? 0.62 : 1.0;
+            p.x += p.vx * dt * timeScale;
+            p.y += p.vy * dt * timeScale;
+
+            if (p.vz !== 0 || p.blockingTimer > 0) {
+              p.z += p.vz * dt * timeScale;
+              p.vz -= CONFIG.GRAVITY * dt * timeScale;
+              if (p.z <= 0) {
+                p.z = 0;
+                p.vz = 0;
+                p.dunkType = null;
+                p.dunkTimer = 0;
+              }
+            } else {
+              p.z += ((tgt.z || 0) - p.z) * remoteZBlend;
+              if (p.z < 0.5 && (tgt.z || 0) === 0) p.z = 0;
+            }
+
+            // Softly reconcile against authoritative host position (snap only on large resets/inbounds)
+            const drift = Math.hypot(tgt.x - p.x, tgt.y - p.y);
+            if (drift > 110 || (tgt.dunkTimer || 0) > 0) {
+              p.x = tgt.x;
+              p.y = tgt.y;
+            } else if (drift > 16) {
+              const pull = Math.min(1, 5.5 * dt);
+              p.x += (tgt.x - p.x) * pull;
+              p.y += (tgt.y - p.y) * pull;
+            }
+
+            p.x = Math.max(CONFIG.COURT.LEFT_X + 22, Math.min(CONFIG.COURT.RIGHT_X - 22, p.x));
+            p.y = Math.max(CONFIG.COURT.TOP_Y + 18, Math.min(CONFIG.COURT.BOTTOM_Y - 12, p.y));
+
+            const moveSpd = Math.hypot(p.vx, p.vy);
+            if (p.z === 0 && moveSpd > 15) {
+              p.runPhase += moveSpd * dt * 0.055;
+            }
+            p.dunkTimer = Math.max(0, tgt.dunkTimer || 0);
+            p.dunkType = tgt.dunkType || (p.dunkTimer > 0 ? p.dunkType : null);
+            if ((tgt.blockingTimer || 0) > (p.blockingTimer || 0)) {
+              p.blockingTimer = tgt.blockingTimer;
+            } else if ((p.blockingTimer || 0) > 0) {
+              p.blockingTimer = Math.max(0, p.blockingTimer - dt);
+              p.swatSwing = Math.min(1, (p.swatSwing || 0) + dt * 4.5);
+            } else {
+              p.swatSwing = tgt.swatSwing || 0;
+            }
+            p.knockdownTimer = Math.max(0, (tgt.knockdownTimer || 0) - dt);
+            p.fouls = tgt.fouls || 0;
+            p.fouledOut = Boolean(tgt.fouledOut);
+            return;
+          }
+
+          // Bounded dead-reckoning for remote/AI players (prevents overshoot & snap-back)
+          tgt.extrapElapsed = (tgt.extrapElapsed || 0) + dt;
+          if (tgt.extrapElapsed < 0.11) {
+            const decay = 1 - (tgt.extrapElapsed / 0.11) * 0.55;
+            tgt.x = Math.max(CONFIG.COURT.LEFT_X + 22, Math.min(CONFIG.COURT.RIGHT_X - 22, tgt.x + tgt.vx * dt * decay));
+            tgt.y = Math.max(CONFIG.COURT.TOP_Y + 18, Math.min(CONFIG.COURT.BOTTOM_Y - 12, tgt.y + tgt.vy * dt * decay));
+          }
+          p.x += (tgt.x - p.x) * remoteBlend;
+          p.y += (tgt.y - p.y) * remoteBlend;
+          p.z += (tgt.z - p.z) * remoteZBlend;
           p.vx = tgt.vx;
           p.vy = tgt.vy;
+          p.vz = 0;
           p.facing = tgt.facing;
           if (p.z === 0 && Math.hypot(p.vx, p.vy) > 15) {
             p.runPhase += Math.hypot(p.vx, p.vy) * dt * 0.055;
@@ -7453,6 +7656,7 @@
       }
 
       if (room.stateSeq >= (h2h.cloud.lastHandledStateSeq || 0)) {
+        const nowPerf = performance.now();
         h2h.cloud.lastHandledStateSeq = room.stateSeq;
         state.quarter = room.quarter;
         state.clock = room.clock;
@@ -7460,18 +7664,26 @@
         state.playerScore = room.playerScore;
         state.cpuScore = room.cpuScore;
         state.playerTurbo = room.playerTurbo;
-        state.cpuTurbo = room.cpuTurbo;
+        if (Math.abs((state.cpuTurbo ?? 100) - room.cpuTurbo) > 8) {
+          state.cpuTurbo = room.cpuTurbo;
+        }
         state.playerStreak = room.playerStreak;
         state.cpuStreak = room.cpuStreak;
         state.rimFlexLeft = room.rimFlexLeft;
         state.rimFlexRight = room.rimFlexRight;
         state.shakeTimer = room.shakeTimer;
         h2h.controlledIdxHost = room.controlledIdxHost;
-        h2h.controlledIdxGuest = room.controlledIdxGuest;
-        state.controlledIdx = h2h.controlledIdxGuest;
+        if (
+          nowPerf - (h2h.cloud.lastOptimisticSwitchAt || 0) >= 260 ||
+          room.controlledIdxGuest === h2h.controlledIdxGuest ||
+          (!room.ball?.inFlight && (room.ball?.owner === 2 || room.ball?.owner === 3) && room.ball.owner !== h2h.controlledIdxGuest)
+        ) {
+          h2h.controlledIdxGuest = room.controlledIdxGuest;
+          state.controlledIdx = room.controlledIdxGuest;
+        }
 
         if (Array.isArray(room.players) && room.players.length === 4) {
-          h2h.cloud.interpTargets = room.players.map(sp => ({ ...sp }));
+          h2h.cloud.interpTargets = room.players.map(sp => ({ ...sp, extrapElapsed: 0 }));
           if (state.players.length !== 4) {
             const hTeam = getTeamById(h2h.hostTeamId);
             const gTeam = getTeamById(h2h.guestTeamId);
@@ -7485,7 +7697,45 @@
           }
         }
         if (room.ball) {
-          Object.assign(state.ball, room.ball);
+          const rb = room.ball;
+          const b = state.ball;
+          if (rb.inFlight) {
+            const sameFlight =
+              b.inFlight &&
+              b.flightType === rb.flightType &&
+              b.shooterIdx === rb.shooterIdx &&
+              Math.abs((b.startX || 0) - (rb.startX || 0)) < 3 &&
+              Math.abs((b.startY || 0) - (rb.startY || 0)) < 3;
+            if (!sameFlight) {
+              Object.assign(b, rb);
+            } else {
+              b.targetX = rb.targetX;
+              b.targetY = rb.targetY;
+              b.targetZ = rb.targetZ;
+              b.flightDuration = rb.flightDuration;
+              b.points = rb.points;
+              b.willMake = rb.willMake;
+              if (Math.abs((b.flightTime || 0) - (rb.flightTime || 0)) > 0.14) {
+                b.flightTime = rb.flightTime;
+              }
+            }
+          } else {
+            b.inFlight = false;
+            b.flightType = null;
+            b.owner = rb.owner;
+            b.shooterIdx = rb.shooterIdx;
+            if (b.owner >= 0 && state.players[b.owner]) {
+              const holder = state.players[b.owner];
+              const dribbleBounce = holder.z === 0 ? Math.abs(Math.sin(holder.runPhase * 1.4)) * 22 : 0;
+              b.x = holder.x + holder.facing * 16;
+              b.y = holder.y + 4;
+              b.z = holder.z + 36 - dribbleBounce;
+            } else {
+              b.x = rb.x;
+              b.y = rb.y;
+              b.z = rb.z;
+            }
+          }
         }
         updateHud();
       }
@@ -7645,12 +7895,21 @@
       const rIy = Math.round(iy * 100) / 100;
       const sig = `${rIx}:${rIy}:${turbo ? 1 : 0}`;
       const now = timestamp || performance.now();
-      const throttleMs = h2h.transport === 'firestore' ? 95 : 45;
+      const throttleMs = h2h.transport === 'firestore' ? 48 : 35;
+
+      const stoppedNow = rIx === 0 && rIy === 0 && sig !== h2h.lastInputSig;
+      const flippedDir =
+        rIx * (h2h.cloud.lastSentIx || 0) < 0 ||
+        rIy * (h2h.cloud.lastSentIy || 0) < 0 ||
+        turbo !== Boolean(h2h.cloud.lastSentTurbo);
 
       if (sig !== h2h.lastInputSig || (h2h.transport !== 'firestore' && now - h2h.lastInputSentAt >= throttleMs)) {
-        if (now - h2h.lastInputSentAt >= throttleMs || (rIx === 0 && rIy === 0 && sig !== h2h.lastInputSig)) {
+        if (now - h2h.lastInputSentAt >= throttleMs || stoppedNow || flippedDir) {
           h2h.lastInputSig = sig;
           h2h.lastInputSentAt = now;
+          h2h.cloud.lastSentIx = rIx;
+          h2h.cloud.lastSentIy = rIy;
+          h2h.cloud.lastSentTurbo = turbo;
           h2hSend({ type: 'h2h:input', ix: rIx, iy: rIy, turbo });
         }
       }

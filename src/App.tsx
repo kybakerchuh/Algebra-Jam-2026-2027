@@ -795,10 +795,28 @@ function StudentTrackerShell() {
         if (!activeUser || !activeRoom || activeRoom.isHost) return;
         const payload = data.payload;
         if (!payload || typeof payload !== 'object') return;
+        const incoming = payload as Record<string, unknown>;
+        const prev = h2hGuestPendingRef.current?.payload;
+        let merged: Record<string, unknown> = incoming;
+        if (prev) {
+          const prevAction = typeof prev.action === 'string' ? prev.action : '';
+          const incAction = typeof incoming.action === 'string' ? incoming.action : '';
+          const prevSeq = typeof prev.actionSeq === 'number' ? prev.actionSeq : 0;
+          const incSeq = typeof incoming.actionSeq === 'number' ? incoming.actionSeq : 0;
+          merged = {
+            ...prev,
+            ...incoming,
+            // Preserve a queued button action until it actually flushes to Firestore
+            action: incAction || (prevAction && incSeq >= prevSeq ? prevAction : ''),
+            actionSeq: incAction ? incSeq : Math.max(prevSeq, incSeq),
+            // Full sync overrides partial inputOnly flag if any state/math/period field was queued
+            inputOnly: prev.inputOnly === true && incoming.inputOnly === true,
+          };
+        }
         h2hGuestPendingRef.current = {
           user: activeUser,
           roomCode: activeRoom.roomCode,
-          payload: payload as Record<string, unknown>,
+          payload: merged,
         };
         flushH2hGuestPump();
         return;
