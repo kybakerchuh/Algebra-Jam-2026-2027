@@ -968,6 +968,289 @@ function generateCandidateRoomCode(): string {
   return code;
 }
 
+function encodeH2hRoomForFirestore(docData: Omit<H2hRoomDoc, 'createdAt' | 'updatedAt'>): Record<string, unknown> {
+  const pVec: number[] = [];
+  const dunkTypes: string[] = [];
+  for (let i = 0; i < 4; i++) {
+    const p = docData.players[i] || defaultPlayerSnap(640, 365, i < 2 ? 1 : -1);
+    pVec.push(
+      p.x,
+      p.y,
+      p.z,
+      p.vx,
+      p.vy,
+      p.facing === -1 ? -1 : 1,
+      p.runPhase,
+      p.dunkTimer,
+      p.blockingTimer,
+      p.swatSwing,
+      p.knockdownTimer,
+      p.fouls,
+      p.fouledOut ? 1 : 0
+    );
+    dunkTypes.push((p.dunkType || '').slice(0, 24));
+  }
+  const b = docData.ball;
+  const bVec: number[] = [
+    b.x,
+    b.y,
+    b.z,
+    b.owner,
+    b.inFlight ? 1 : 0,
+    b.flightTime,
+    b.flightDuration,
+    b.shooterIdx,
+    b.startX,
+    b.startY,
+    b.startZ,
+    b.targetX,
+    b.targetY,
+    b.targetZ,
+    b.points === 3 ? 3 : 2,
+    b.willMake ? 1 : 0,
+  ];
+  const m = docData.mathState;
+
+  return {
+    roomCode: docData.roomCode,
+    hostUid: docData.hostUid,
+    guestUid: docData.guestUid,
+    phase: docData.phase,
+    ostTopic: docData.ostTopic,
+    hostName: docData.hostName,
+    hostTeamId: docData.hostTeamId,
+    guestName: docData.guestName,
+    guestTeamId: docData.guestTeamId,
+    winner: docData.winner,
+    metaVec: [
+      docData.matchSeq,
+      docData.stateSeq,
+      docData.quarter,
+      docData.clock,
+      docData.mathTimer,
+      docData.playerScore,
+      docData.cpuScore,
+      docData.playerTurbo,
+      docData.cpuTurbo,
+      docData.playerStreak,
+      docData.cpuStreak,
+      docData.controlledIdxHost,
+      docData.controlledIdxGuest,
+      docData.rimFlexLeft,
+      docData.rimFlexRight,
+      docData.shakeTimer,
+      docData.hostStats.dunks,
+      docData.hostStats.blocks,
+      docData.hostStats.mathCorrect,
+      docData.hostStats.mathTotal,
+      docData.guestStats.dunks,
+      docData.guestStats.blocks,
+      docData.guestStats.mathCorrect,
+      docData.guestStats.mathTotal,
+    ],
+    flags: [
+      docData.periodHostContinued,
+      docData.periodGuestContinued,
+      docData.rematchHostReady,
+      docData.rematchGuestReady,
+      docData.isForfeit,
+    ],
+    pVec,
+    bVec,
+    evSeq: docData.lastEvent.seq,
+    evVec: [
+      docData.lastEvent.announcerDur,
+      docData.lastEvent.px,
+      docData.lastEvent.py,
+      docData.lastEvent.pCount,
+    ],
+    strVec: [
+      dunkTypes[0] || '',
+      dunkTypes[1] || '',
+      dunkTypes[2] || '',
+      dunkTypes[3] || '',
+      (b.flightType || '').slice(0, 24),
+      (docData.lastEvent.announcer || '').slice(0, 80),
+      (docData.lastEvent.tone || '').slice(0, 32),
+      (docData.lastEvent.pColor || '').slice(0, 16),
+    ],
+    mVec: [
+      m.seq,
+      m.guestProcessedSeq,
+      m.guestChoiceIdx,
+      m.choiceOrder[0] ?? 0,
+      m.choiceOrder[1] ?? 1,
+      m.choiceOrder[2] ?? 2,
+      m.choiceOrder[3] ?? 3,
+    ],
+    mFlags: [
+      m.active,
+      m.hostAnswered,
+      m.hostContinued,
+      m.guestAnswered,
+      m.guestContinued,
+      m.guestIsCorrect,
+    ],
+    mStrs: [
+      (m.problemId || '').slice(0, 32),
+      (m.guestFoulMsg || '').slice(0, 160),
+    ],
+  };
+}
+
+function decodeH2hRoomFromFirestore(
+  raw: Record<string, unknown>,
+  fallbackRoomCode: string
+): H2hRoomDoc {
+  const mv = Array.isArray(raw.metaVec) && raw.metaVec.length >= 24 ? (raw.metaVec as unknown[]) : null;
+  const fl = Array.isArray(raw.flags) && raw.flags.length >= 5 ? (raw.flags as unknown[]) : null;
+  const sv = Array.isArray(raw.strVec) && raw.strVec.length >= 8 ? (raw.strVec as unknown[]) : null;
+  const mVec = Array.isArray(raw.mVec) && raw.mVec.length >= 7 ? (raw.mVec as unknown[]) : null;
+  const mFlags = Array.isArray(raw.mFlags) && raw.mFlags.length >= 6 ? (raw.mFlags as unknown[]) : null;
+  const mStrs = Array.isArray(raw.mStrs) && raw.mStrs.length >= 2 ? (raw.mStrs as unknown[]) : null;
+
+  const hostStatsRaw = mv
+    ? { dunks: mv[16], blocks: mv[17], mathCorrect: mv[18], mathTotal: mv[19] }
+    : Array.isArray(raw.hostStats)
+      ? {
+          dunks: raw.hostStats[0],
+          blocks: raw.hostStats[1],
+          mathCorrect: raw.hostStats[2],
+          mathTotal: raw.hostStats[3],
+        }
+      : raw.hostStats;
+  const guestStatsRaw = mv
+    ? { dunks: mv[20], blocks: mv[21], mathCorrect: mv[22], mathTotal: mv[23] }
+    : Array.isArray(raw.guestStats)
+      ? {
+          dunks: raw.guestStats[0],
+          blocks: raw.guestStats[1],
+          mathCorrect: raw.guestStats[2],
+          mathTotal: raw.guestStats[3],
+        }
+      : raw.guestStats;
+
+  let playersRaw = raw.players;
+  if (Array.isArray(raw.pVec) && raw.pVec.length >= 52) {
+    const pv = raw.pVec as unknown[];
+    const dt = sv ? sv.slice(0, 4) : Array.isArray(raw.dunkTypes) ? (raw.dunkTypes as unknown[]) : [];
+    const list: Record<string, unknown>[] = [];
+    for (let i = 0; i < 4; i++) {
+      const o = i * 13;
+      list.push({
+        x: pv[o],
+        y: pv[o + 1],
+        z: pv[o + 2],
+        vx: pv[o + 3],
+        vy: pv[o + 4],
+        facing: pv[o + 5],
+        runPhase: pv[o + 6],
+        dunkType: dt[i] ?? '',
+        dunkTimer: pv[o + 7],
+        blockingTimer: pv[o + 8],
+        swatSwing: pv[o + 9],
+        knockdownTimer: pv[o + 10],
+        fouls: pv[o + 11],
+        fouledOut: Boolean(pv[o + 12]),
+      });
+    }
+    playersRaw = list;
+  }
+
+  let ballRaw = raw.ball;
+  if (Array.isArray(raw.bVec) && raw.bVec.length >= 16) {
+    const bv = raw.bVec as unknown[];
+    ballRaw = {
+      x: bv[0],
+      y: bv[1],
+      z: bv[2],
+      owner: bv[3],
+      inFlight: Boolean(bv[4]),
+      flightType: sv ? String(sv[4] ?? '') : typeof raw.bFlight === 'string' ? raw.bFlight : '',
+      flightTime: bv[5],
+      flightDuration: bv[6],
+      shooterIdx: bv[7],
+      startX: bv[8],
+      startY: bv[9],
+      startZ: bv[10],
+      targetX: bv[11],
+      targetY: bv[12],
+      targetZ: bv[13],
+      points: bv[14],
+      willMake: Boolean(bv[15]),
+    };
+  }
+
+  let mathRaw = raw.mathState;
+  if (mVec && mFlags && mStrs) {
+    mathRaw = {
+      seq: mVec[0],
+      guestProcessedSeq: mVec[1],
+      guestChoiceIdx: mVec[2],
+      choiceOrder: [mVec[3], mVec[4], mVec[5], mVec[6]],
+      active: Boolean(mFlags[0]),
+      hostAnswered: Boolean(mFlags[1]),
+      hostContinued: Boolean(mFlags[2]),
+      guestAnswered: Boolean(mFlags[3]),
+      guestContinued: Boolean(mFlags[4]),
+      guestIsCorrect: Boolean(mFlags[5]),
+      problemId: mStrs[0] ?? '',
+      guestFoulMsg: mStrs[1] ?? '',
+    };
+  }
+
+  let eventRaw = raw.lastEvent;
+  if (Array.isArray(raw.evVec)) {
+    const ev = raw.evVec as unknown[];
+    const es = sv ? [sv[5], sv[6], sv[7]] : Array.isArray(raw.evStrs) ? (raw.evStrs as unknown[]) : [];
+    eventRaw = {
+      seq: raw.evSeq ?? 0,
+      announcer: es[0] ?? '',
+      announcerDur: ev[0] ?? 1.2,
+      tone: es[1] ?? '',
+      px: ev[1] ?? 640,
+      py: ev[2] ?? 365,
+      pCount: ev[3] ?? 0,
+      pColor: es[2] ?? '',
+    };
+  }
+
+  return sanitizeHostSyncPayload(
+    {
+      ...raw,
+      matchSeq: mv ? mv[0] : raw.matchSeq,
+      stateSeq: mv ? mv[1] : raw.stateSeq,
+      quarter: mv ? mv[2] : raw.quarter,
+      clock: mv ? mv[3] : raw.clock,
+      mathTimer: mv ? mv[4] : raw.mathTimer,
+      playerScore: mv ? mv[5] : raw.playerScore,
+      cpuScore: mv ? mv[6] : raw.cpuScore,
+      playerTurbo: mv ? mv[7] : raw.playerTurbo,
+      cpuTurbo: mv ? mv[8] : raw.cpuTurbo,
+      playerStreak: mv ? mv[9] : raw.playerStreak,
+      cpuStreak: mv ? mv[10] : raw.cpuStreak,
+      controlledIdxHost: mv ? mv[11] : raw.controlledIdxHost,
+      controlledIdxGuest: mv ? mv[12] : raw.controlledIdxGuest,
+      rimFlexLeft: mv ? mv[13] : raw.rimFlexLeft,
+      rimFlexRight: mv ? mv[14] : raw.rimFlexRight,
+      shakeTimer: mv ? mv[15] : raw.shakeTimer,
+      periodHostContinued: fl ? fl[0] : raw.periodHostContinued,
+      periodGuestContinued: fl ? fl[1] : raw.periodGuestContinued,
+      rematchHostReady: fl ? fl[2] : raw.rematchHostReady,
+      rematchGuestReady: fl ? fl[3] : raw.rematchGuestReady,
+      isForfeit: fl ? fl[4] : raw.isForfeit,
+      hostStats: hostStatsRaw,
+      guestStats: guestStatsRaw,
+      players: playersRaw,
+      ball: ballRaw,
+      mathState: mathRaw,
+      lastEvent: eventRaw,
+    },
+    fallbackRoomCode,
+    String(raw.hostUid || '')
+  );
+}
+
 export async function createH2hRoomInFirestore(
   user: User,
   hostName: string,
@@ -997,7 +1280,7 @@ export async function createH2hRoomInFirestore(
 
   try {
     await setDoc(roomRef, {
-      ...baseDoc,
+      ...encodeH2hRoomForFirestore(baseDoc),
       createdAt: serverTimestamp(),
       updatedAt: serverTimestamp(),
     });
@@ -1047,7 +1330,7 @@ export async function joinH2hRoomInFirestore(
         updatedAt: serverTimestamp(),
       });
       return {
-        ...sanitizeHostSyncPayload(data, code, String(data.hostUid || '')),
+        ...decodeH2hRoomFromFirestore(data, code),
         guestUid: user.uid,
         guestName: safeName,
         guestTeamId: safeTeam,
@@ -1105,8 +1388,9 @@ export async function updateH2hHostRoomInFirestore(
   const path = `h2hRooms/${code}`;
   const roomRef = doc(db, 'h2hRooms', code);
   const sanitized = sanitizeHostSyncPayload(payload, code, user.uid);
+  const encoded = encodeH2hRoomForFirestore(sanitized);
   // Strip immutable/server-controlled keys for update payload cleanly
-  const { roomCode: _rc, hostUid: _hu, ...mutableFields } = sanitized;
+  const { roomCode: _rc, hostUid: _hu, ...mutableFields } = encoded;
   try {
     await updateDoc(roomRef, {
       ...mutableFields,
@@ -1218,7 +1502,7 @@ export function subscribeH2hRoom(
         return;
       }
       const data = snap.data() as Record<string, unknown>;
-      onRoom(sanitizeHostSyncPayload(data, code, String(data.hostUid || '')));
+      onRoom(decodeH2hRoomFromFirestore(data, code));
     },
     (err) => {
       try {

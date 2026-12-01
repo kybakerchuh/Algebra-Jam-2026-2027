@@ -41,6 +41,4 @@
 1. `allow list: if false;` on `/h2hRooms` and `/slots` so no user can enumerate or scrape active rooms.
 2. Only verified signed-in users (`isSignedIn()`) may create a room (`hostUid == request.auth.uid`), join an open `LOBBY` room (`guestUid == ''`) via an allowlisted 4-key update (`guestUid`, `guestName`, `guestTeamId`, `updatedAt`), or participate in an active room (`hostUid == request.auth.uid || guestUid == request.auth.uid`).
 3. Host simulation/lobby state lives in `/h2hRooms/{roomCode}` (writable only by `hostUid` after join); Guest inputs, actions, and math answers/continue flags live exclusively in `/h2hRooms/{roomCode}/slots/guest` (parent-gated via `get()` to `room.guestUid == request.auth.uid`).
-4. Every nested map (`hostStats`, `guestStats`, `ball`, `mathState`, `lastEvent`, `players[0..3]`) uses strict `hasAll` + `hasOnly` + bounded primitive checks with server-validated `updatedAt == request.time`.
-
-
+4. Every fixed-size native array (`metaVec`, `flags`, `pVec`, `bVec`, `evVec`, `strVec`, `mVec`, `mFlags`, `mStrs`) uses strict `hasAll` + `hasOnly` (exact 22 keys), exact list length bounds, string size limits, and server-validated `updatedAt == request.time`.
